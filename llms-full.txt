@@ -33,110 +33,114 @@ AI Engineering 不是“能调通一次”，而是把 AI 能力做成可持续�
 更稳健的方式是：先约束输入边界和数据质量，再优化 Prompt，最后用评测验证收益。
 
 
+# Context Handoff 规范
+
+
+
+## 1) 为什么交接是工程能力
+
+在多代理、多阶段协作中，交接质量直接决定后续效率。\
+低质量交接会导致三件事：重复排查、错误延续、决策断层。
+
+## 2) 交接最小信息集（必须包含）
+
+* 当前目标与阶段结论（结论要可执行）；
+* 已验证事实与未验证假设（明确置信度）；
+* 已修改文件、影响范围与潜在副作用；
+* 失败尝试与失败原因（防止重复踩坑）；
+* 下一步建议与风险提示（含优先级）。
+
+## 3) 交接格式建议
+
+推荐固定模板，减少信息遗漏：
+
+1. 背景：当前处于哪一阶段；
+2. 结果：本阶段产出与验证结果；
+3. 证据：关键命令输出、文件变更、关键日志；
+4. 风险：潜在回归点与注意事项；
+5. Next Action：下一执行者可直接开始的动作。
+
+## 4) 质量评估维度
+
+* 完整性：必要字段是否齐全；
+* 可执行性：下一位是否能直接开始；
+* 可追溯性：结论是否能回到证据；
+* 经济性：信息不过载，重点明确。
+
+## 5) 常见反模式
+
+* 只有“改完了”没有验证依据；
+* 只有“现象”没有“约束条件”；
+* 省略失败路径，导致团队重复走弯路。
+
+
 # Introduction
 
 
 
-这一部分关注“如何复用”：把个人经验转成团队可共享、可审查、可迭代的资产。\
-目标不是“积累文档”，而是“沉淀可执行能力”。
+这一部分关注“怎么做得稳”，即把 AI 任务从“对话行为”升级为“工程流程”。\
+核心不是让 Agent 更聪明，而是让流程更可控。
 
-## 能力资产分层
+## 三个关键问题
 
-* Prompt Pattern：针对任务类型的提示模式；
-* Skill Template：带输入/输出契约的执行模板；
-* Playbook：面向场景的完整操作流程；
-* Guardrail Policy：合规、权限、风险边界规则。
+* 怎么拆：复杂需求如何拆成可并行、可验证、可回滚的单元；
+* 怎么接：上下游如何交接信息，避免重复探索与上下文丢失；
+* 怎么收：如何定义完成标准、异常处理与回滚路径。
 
-## 建设原则
+## 推荐流程骨架
 
-1. 资产必须可被检索：标签、场景、版本信息完整；
-2. 资产必须可被验证：有示例输入、预期输出和失败信号；
-3. 资产必须可被演进：版本变更可追踪，过期资产可下线。
+1. 任务建模：目标、输入边界、约束、验收标准；
+2. 执行编排：顺序/并行、依赖关系、失败重试策略；
+3. 结果审查：功能正确性、风险检查、日志留痕；
+4. 收尾交接：结论、证据、未解问题、下一步建议。
 
-## 常见误区
+## 缺失但关键的概念（已补充到子文档）
 
-* 只收藏“好 Prompt”，不定义适用边界；
-* 只写模板，不沉淀失败案例与禁用场景；
-* 版本漂移后不回收旧模板，导致协作结果不一致。
-
-
-# Prompt 模式目录
+* 流程状态机（Pending/In Progress/Blocked/Done）；
+* 失败分级（可重试 / 需人工介入 / 必须终止）；
+* 交接质量评分（完整性、可执行性、可追溯性）。
 
 
-
-## 1) 为什么要目录化
-
-Prompt 资产化的核心价值是“可复用”和“可治理”。\
-如果只靠个人记忆，同样任务会反复重写、质量波动很大。
-
-## 2) 推荐分类维度
-
-* 任务类型：信息抽取、结构化生成、代码修改、审查对比；
-* 风险等级：低风险自动化 / 中风险复核 / 高风险人工审批；
-* 输出契约：文本、JSON、Patch、Checklist 等；
-* 失败特征：幻觉、遗漏、格式错误、越权动作。
-
-## 3) 每个模式必须包含的字段
-
-* 场景定义：适用于什么问题，不适用于什么问题；
-* 输入前提：必须提供哪些上下文；
-* 执行指令：步骤和约束要可执行；
-* 输出规范：格式、长度、字段、禁止项；
-* 失败信号：什么现象代表这次结果不可用；
-* 样例：最小输入样例与标准输出样例。
-
-## 4) 质量治理建议
-
-1. 建立版本号与变更日志（为什么改、改了什么）；
-2. 对高频模式做 A/B 对比，保留胜出版本；
-3. 定期清理低命中、低收益模式，避免目录膨胀；
-4. 将“失败案例”纳入目录，形成负面样本库。
-
-## 5) 反模式
-
-* 只收藏“通用万能 Prompt”；
-* 没有输出契约，导致结果不可自动消费；
-* 只写成功案例，不记录失败条件与禁用边界。
-
-
-# Skill 模板设计
+# Task Decomposition 方法
 
 
 
-## 1) Skill Template 的定位
+## 1) 为什么拆解决定上限
 
-Skill Template 是“可执行接口”，不是“经验笔记”。\
-它要把能力边界、输入输出契约和失败处理讲清楚，保证不同执行者得到一致结果。
+复杂任务失败的根因，通常不是模型能力不足，而是任务定义模糊。\
+高质量拆解能显著降低返工、误改和上下文污染。
 
-## 2) 设计目标
+## 2) 拆解原则
 
-* 快速上手：新成员可直接调用；
-* 边界清晰：适用/不适用场景明确；
-* 可审查：执行步骤可追溯；
-* 可演进：版本升级不破坏调用方。
+* 单任务单目标：每个任务只产出一个可验证结果；
+* 低耦合：任务之间不共享隐式状态，输入显式声明；
+* 先验收后执行：先写完成条件，再做改动；
+* 可回滚：每个任务都能独立撤销，不影响全局。
 
-## 3) 建议字段（推荐最小集）
+## 3) 任务描述模板（建议）
 
-* 场景定义：目标、前提、约束；
-* 输入要求：必填字段、可选字段、默认值；
-* 执行步骤：可按序执行的动作；
-* 输出规范：格式、字段、错误码；
-* 失败处理：重试策略、降级策略、人工介入条件；
-* 安全边界：权限限制、敏感操作白名单/黑名单；
-* 版本信息：兼容性说明与变更记录。
+1. 目标：解决什么问题，影响范围是什么；
+2. 输入：允许访问的数据、文件、工具边界；
+3. 动作：新增/修改/删除哪些内容；
+4. 验收：如何通过命令、测试、人工审查验证；
+5. 风险：可能误伤点与兜底方案。
 
-## 4) 演进策略
+## 4) 状态机与调度
 
-1. 语义化版本：`major.minor.patch`；
-2. 向后兼容优先：新增字段优先，不随意改语义；
-3. 灰度发布：先小流量验证，再全量替换；
-4. 弃用机制：标记 deprecated 并提供迁移路径。
+推荐把任务状态明确为：
+
+* Pending：待执行；
+* In Progress：执行中；
+* Blocked：被依赖或异常阻塞；
+* Done：已验证完成。
+
+遇到 Blocked 时，优先输出“阻塞原因 + 建议下一步”，而不是继续盲试。
 
 ## 5) 反模式
 
-* 模板只写“做什么”，不写“怎么判定完成”；
-* 输出无结构，无法接入自动化流程；
-* 没有错误策略，失败后只能人工兜底。
+* 用“修一下这里”这类模糊描述直接执行；
+* 把探索、实现、验证混在一个任务里；
+* 只给结论，不保留中间证据与决策理由。
 
 
 # Harness 基线设计
@@ -425,288 +429,110 @@ RAG 本质是把“生成问题”拆成“检索问题 + 生成问题”。\
 * “离线分数很好，线上投诉高”：评测集与真实流量脱节。
 
 
-# Context Handoff 规范
-
-
-
-## 1) 为什么交接是工程能力
-
-在多代理、多阶段协作中，交接质量直接决定后续效率。\
-低质量交接会导致三件事：重复排查、错误延续、决策断层。
-
-## 2) 交接最小信息集（必须包含）
-
-* 当前目标与阶段结论（结论要可执行）；
-* 已验证事实与未验证假设（明确置信度）；
-* 已修改文件、影响范围与潜在副作用；
-* 失败尝试与失败原因（防止重复踩坑）；
-* 下一步建议与风险提示（含优先级）。
-
-## 3) 交接格式建议
-
-推荐固定模板，减少信息遗漏：
-
-1. 背景：当前处于哪一阶段；
-2. 结果：本阶段产出与验证结果；
-3. 证据：关键命令输出、文件变更、关键日志；
-4. 风险：潜在回归点与注意事项；
-5. Next Action：下一执行者可直接开始的动作。
-
-## 4) 质量评估维度
-
-* 完整性：必要字段是否齐全；
-* 可执行性：下一位是否能直接开始；
-* 可追溯性：结论是否能回到证据；
-* 经济性：信息不过载，重点明确。
-
-## 5) 常见反模式
-
-* 只有“改完了”没有验证依据；
-* 只有“现象”没有“约束条件”；
-* 省略失败路径，导致团队重复走弯路。
-
-
 # Introduction
 
 
 
-这一部分关注“怎么做得稳”，即把 AI 任务从“对话行为”升级为“工程流程”。\
-核心不是让 Agent 更聪明，而是让流程更可控。
+这一部分关注“如何复用”：把个人经验转成团队可共享、可审查、可迭代的资产。\
+目标不是“积累文档”，而是“沉淀可执行能力”。
 
-## 三个关键问题
+## 能力资产分层
 
-* 怎么拆：复杂需求如何拆成可并行、可验证、可回滚的单元；
-* 怎么接：上下游如何交接信息，避免重复探索与上下文丢失；
-* 怎么收：如何定义完成标准、异常处理与回滚路径。
+* Prompt Pattern：针对任务类型的提示模式；
+* Skill Template：带输入/输出契约的执行模板；
+* Playbook：面向场景的完整操作流程；
+* Guardrail Policy：合规、权限、风险边界规则。
 
-## 推荐流程骨架
+## 建设原则
 
-1. 任务建模：目标、输入边界、约束、验收标准；
-2. 执行编排：顺序/并行、依赖关系、失败重试策略；
-3. 结果审查：功能正确性、风险检查、日志留痕；
-4. 收尾交接：结论、证据、未解问题、下一步建议。
+1. 资产必须可被检索：标签、场景、版本信息完整；
+2. 资产必须可被验证：有示例输入、预期输出和失败信号；
+3. 资产必须可被演进：版本变更可追踪，过期资产可下线。
 
-## 缺失但关键的概念（已补充到子文档）
+## 常见误区
 
-* 流程状态机（Pending/In Progress/Blocked/Done）；
-* 失败分级（可重试 / 需人工介入 / 必须终止）；
-* 交接质量评分（完整性、可执行性、可追溯性）。
-
-
-# Task Decomposition 方法
+* 只收藏“好 Prompt”，不定义适用边界；
+* 只写模板，不沉淀失败案例与禁用场景；
+* 版本漂移后不回收旧模板，导致协作结果不一致。
 
 
+# Prompt 模式目录
 
-## 1) 为什么拆解决定上限
 
-复杂任务失败的根因，通常不是模型能力不足，而是任务定义模糊。\
-高质量拆解能显著降低返工、误改和上下文污染。
 
-## 2) 拆解原则
+## 1) 为什么要目录化
 
-* 单任务单目标：每个任务只产出一个可验证结果；
-* 低耦合：任务之间不共享隐式状态，输入显式声明；
-* 先验收后执行：先写完成条件，再做改动；
-* 可回滚：每个任务都能独立撤销，不影响全局。
+Prompt 资产化的核心价值是“可复用”和“可治理”。\
+如果只靠个人记忆，同样任务会反复重写、质量波动很大。
 
-## 3) 任务描述模板（建议）
+## 2) 推荐分类维度
 
-1. 目标：解决什么问题，影响范围是什么；
-2. 输入：允许访问的数据、文件、工具边界；
-3. 动作：新增/修改/删除哪些内容；
-4. 验收：如何通过命令、测试、人工审查验证；
-5. 风险：可能误伤点与兜底方案。
+* 任务类型：信息抽取、结构化生成、代码修改、审查对比；
+* 风险等级：低风险自动化 / 中风险复核 / 高风险人工审批；
+* 输出契约：文本、JSON、Patch、Checklist 等；
+* 失败特征：幻觉、遗漏、格式错误、越权动作。
 
-## 4) 状态机与调度
+## 3) 每个模式必须包含的字段
 
-推荐把任务状态明确为：
+* 场景定义：适用于什么问题，不适用于什么问题；
+* 输入前提：必须提供哪些上下文；
+* 执行指令：步骤和约束要可执行；
+* 输出规范：格式、长度、字段、禁止项；
+* 失败信号：什么现象代表这次结果不可用；
+* 样例：最小输入样例与标准输出样例。
 
-* Pending：待执行；
-* In Progress：执行中；
-* Blocked：被依赖或异常阻塞；
-* Done：已验证完成。
+## 4) 质量治理建议
 
-遇到 Blocked 时，优先输出“阻塞原因 + 建议下一步”，而不是继续盲试。
+1. 建立版本号与变更日志（为什么改、改了什么）；
+2. 对高频模式做 A/B 对比，保留胜出版本；
+3. 定期清理低命中、低收益模式，避免目录膨胀；
+4. 将“失败案例”纳入目录，形成负面样本库。
 
 ## 5) 反模式
 
-* 用“修一下这里”这类模糊描述直接执行；
-* 把探索、实现、验证混在一个任务里；
-* 只给结论，不保留中间证据与决策理由。
+* 只收藏“通用万能 Prompt”；
+* 没有输出契约，导致结果不可自动消费；
+* 只写成功案例，不记录失败条件与禁用边界。
 
 
-# 给 Window 增加自定义属性声明
+# Skill 模板设计
 
 
 
-## 简单声明
+## 1) Skill Template 的定位
 
-在独立声明文件中扩展 `Window`，注意该文件内不要写 `import`，否则会变成模块、可能无法作为全局 augment 使用（见下一节做法）。
+Skill Template 是“可执行接口”，不是“经验笔记”。\
+它要把能力边界、输入输出契约和失败处理讲清楚，保证不同执行者得到一致结果。
 
-创建 `xxx.d.ts`，用 `declare` 补全类型。**注意：此文件内不要使用 `import` / `export`，否则会被视为模块，全局 `Window` 扩展可能不生效。**
+## 2) 设计目标
 
-```typescript
-<env.d.ts>
+* 快速上手：新成员可直接调用；
+* 边界清晰：适用/不适用场景明确；
+* 可审查：执行步骤可追溯；
+* 可演进：版本升级不破坏调用方。
 
-/// <reference types="vite/client" />
+## 3) 建议字段（推荐最小集）
 
-declare module '*.vue' {
-  import { DefineComponent } from 'vue'
-  const component: DefineComponent<{}, {}, any>
-  export default component
-}
+* 场景定义：目标、前提、约束；
+* 输入要求：必填字段、可选字段、默认值；
+* 执行步骤：可按序执行的动作；
+* 输出规范：格式、字段、错误码；
+* 失败处理：重试策略、降级策略、人工介入条件；
+* 安全边界：权限限制、敏感操作白名单/黑名单；
+* 版本信息：兼容性说明与变更记录。
 
-declare interface Window {
-  canvas: {
-    e: boolean[],
-    x: number,
-    y: string
-  }
-}
-```
+## 4) 演进策略
 
-## 复杂声明：命名空间与可 import 的类型
+1. 语义化版本：`major.minor.patch`；
+2. 向后兼容优先：新增字段优先，不随意改语义；
+3. 灰度发布：先小流量验证，再全量替换；
+4. 弃用机制：标记 deprecated 并提供迁移路径。
 
-若需在 `Window` 上挂载**来自其他模块**的类型，单独一个无 `import` 的全局 `.d.ts` 往往不够；可先建命名空间文件，再在另一份 `env.d.ts` 里合并到 `Window`。
+## 5) 反模式
 
-流程概览：新建 `window.d.ts`（namespace + 可 `import`）→ 在仅 `declare` 的 `env.d.ts` 里引用该命名空间类型。
-
-```typescript
-<window.d.ts>
-
-import { CanvasPlus, Canvas } from '@/declare'
-
-declare namespace WindowCanvas {
-  interface CanvasInterface extends Canvas {
-    canvas: CanvasPlus
-  }
-}
-
-export = WindowCanvas
-export as namespace WindowCanvas
-```
-
-```typescript
-<env.d.ts>
-
-/// <reference types="vite/client" />
-
-declare module '*.vue' {
-  import { DefineComponent } from 'vue'
-  const component: DefineComponent<{}, {}, any>
-  export default component
-}
-
-declare interface Window {
-  windowCanvas: WindowCanvas.CanvasInterface
-}
-```
-
-
-# 配置 prototype 防止往同一地址跳转时会报错的情况
-
-
-
-## 问题说明
-
-Vue Router 在重复导航到当前路由时，`push` / `replace` 可能 reject，在控制台或拦截器里产生噪音。可在创建路由实例前，对 `VueRouter.prototype` 做一层包装，把「重复导航」类错误消化掉。
-
-## 实现：router / index
-
-```javascript
-import Vue from 'vue'
-import VueRouter from 'vue-router'
-
-Vue.use(VueRouter)
-
-const originalPush = VueRouter.prototype.push
-VueRouter.prototype.push = function push(location, onResolve, onReject) {
-  if (onResolve || onReject)
-    return originalPush.call(this, location, onResolve, onReject)
-  return originalPush.call(this, location).catch((err) => err)
-}
-
-const originalReplace = VueRouter.prototype.replace
-VueRouter.prototype.replace = function replace(location, onResolve, onReject) {
-  if (onResolve || onReject)
-    return originalReplace.call(this, location, onResolve, onReject)
-  return originalReplace.call(this, location).catch((err) => err)
-}
-```
-
-> 注：若使用 **Vue 3** + `createRouter`，更推荐在应用侧用 **导航守卫** 或 `router` 的 `isReady()`、全局错误处理；以上为 **Vue 2** 下常见改法。
-
-
-# Vue 3 速查图解
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-## 速查图：`ref()` 与 `reactive()`
-
-速查图对比 `ref()` 与 `reactive()`：声明方式、`.value` 解包、以及 `reactive` 的解构与整体替换等限制。Vue 推荐以 **`ref` 作为声明响应式状态的主要方式**。
-
-<img alt="Vue.js 3 State Management：ref 与 reactive 对比速查" src={__img0} placeholder="blur" />
-
-*图源：@icarus\_gk*
-
-## Vue 系列分图（PNG）
-
-同一套内容的拆分大图，可按顺序查阅；在窄屏上比单张长图更易缩放阅读。
-
-### 学前了解
-
-<img alt="Vue 3 状态管理：学前了解" src={__img1} placeholder="blur" />
-
-### 基础知识
-
-<img alt="Vue 3 状态管理：基础知识" src={__img2} placeholder="blur" />
-
-### 组件相关语法
-
-<img alt="Vue 3 状态管理：组件相关语法" src={__img3} placeholder="blur" />
-
-### 高级语法（一）
-
-<img alt="Vue 3 状态管理：高级语法（一）" src={__img4} placeholder="blur" />
-
-### 高级语法（二）
-
-<img alt="Vue 3 状态管理：高级语法（二）" src={__img5} placeholder="blur" />
-
-### 配套工具
-
-<img alt="Vue 3 状态管理：配套工具" src={__img6} placeholder="blur" />
-
-*图源：@jspang*
-
-
-# 样式穿透
-
-
-
-## 问题说明
-
-使用 Vue 3 时，因 CSS 预处理器不同，`/deep/`、`::v-deep`、`>>>` 等可能失效或报警，可改用组合式 API 推荐的伪类选择器。
-
-## 推荐写法
-
-* **子组件/深层选择器**：使用 `:deep(.className)`。
-* **全局样式**：使用 `:global(.className)`。
-* **插槽内容样式**：使用 `:slotted(.className)`。
+* 模板只写“做什么”，不写“怎么判定完成”；
+* 输出无结构，无法接入自动化流程；
+* 没有错误策略，失败后只能人工兜底。
 
 
 # 序列化与反序列化
@@ -823,6 +649,112 @@ JSON.parse(user, (key, value) => {
     return value;
 })
 ```
+
+
+# 配置 prototype 防止往同一地址跳转时会报错的情况
+
+
+
+## 问题说明
+
+Vue Router 在重复导航到当前路由时，`push` / `replace` 可能 reject，在控制台或拦截器里产生噪音。可在创建路由实例前，对 `VueRouter.prototype` 做一层包装，把「重复导航」类错误消化掉。
+
+## 实现：router / index
+
+```javascript
+import Vue from 'vue'
+import VueRouter from 'vue-router'
+
+Vue.use(VueRouter)
+
+const originalPush = VueRouter.prototype.push
+VueRouter.prototype.push = function push(location, onResolve, onReject) {
+  if (onResolve || onReject)
+    return originalPush.call(this, location, onResolve, onReject)
+  return originalPush.call(this, location).catch((err) => err)
+}
+
+const originalReplace = VueRouter.prototype.replace
+VueRouter.prototype.replace = function replace(location, onResolve, onReject) {
+  if (onResolve || onReject)
+    return originalReplace.call(this, location, onResolve, onReject)
+  return originalReplace.call(this, location).catch((err) => err)
+}
+```
+
+> 注：若使用 **Vue 3** + `createRouter`，更推荐在应用侧用 **导航守卫** 或 `router` 的 `isReady()`、全局错误处理；以上为 **Vue 2** 下常见改法。
+
+
+# Vue 3 速查图解
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+## 速查图：`ref()` 与 `reactive()`
+
+速查图对比 `ref()` 与 `reactive()`：声明方式、`.value` 解包、以及 `reactive` 的解构与整体替换等限制。Vue 推荐以 **`ref` 作为声明响应式状态的主要方式**。
+
+<img alt="Vue.js 3 State Management：ref 与 reactive 对比速查" src={__img0} placeholder="blur" />
+
+*图源：@icarus\_gk*
+
+## Vue 系列分图（PNG）
+
+同一套内容的拆分大图，可按顺序查阅；在窄屏上比单张长图更易缩放阅读。
+
+### 学前了解
+
+<img alt="Vue 3 状态管理：学前了解" src={__img1} placeholder="blur" />
+
+### 基础知识
+
+<img alt="Vue 3 状态管理：基础知识" src={__img2} placeholder="blur" />
+
+### 组件相关语法
+
+<img alt="Vue 3 状态管理：组件相关语法" src={__img3} placeholder="blur" />
+
+### 高级语法（一）
+
+<img alt="Vue 3 状态管理：高级语法（一）" src={__img4} placeholder="blur" />
+
+### 高级语法（二）
+
+<img alt="Vue 3 状态管理：高级语法（二）" src={__img5} placeholder="blur" />
+
+### 配套工具
+
+<img alt="Vue 3 状态管理：配套工具" src={__img6} placeholder="blur" />
+
+*图源：@jspang*
+
+
+# 样式穿透
+
+
+
+## 问题说明
+
+使用 Vue 3 时，因 CSS 预处理器不同，`/deep/`、`::v-deep`、`>>>` 等可能失效或报警，可改用组合式 API 推荐的伪类选择器。
+
+## 推荐写法
+
+* **子组件/深层选择器**：使用 `:deep(.className)`。
+* **全局样式**：使用 `:global(.className)`。
+* **插槽内容样式**：使用 `:slotted(.className)`。
 
 
 # Docker
@@ -1135,4 +1067,72 @@ ipconfig /flushdns
 
 ```powershell
 ipconfig /renew
+```
+
+
+# 给 Window 增加自定义属性声明
+
+
+
+## 简单声明
+
+在独立声明文件中扩展 `Window`，注意该文件内不要写 `import`，否则会变成模块、可能无法作为全局 augment 使用（见下一节做法）。
+
+创建 `xxx.d.ts`，用 `declare` 补全类型。**注意：此文件内不要使用 `import` / `export`，否则会被视为模块，全局 `Window` 扩展可能不生效。**
+
+```typescript
+<env.d.ts>
+
+/// <reference types="vite/client" />
+
+declare module '*.vue' {
+  import { DefineComponent } from 'vue'
+  const component: DefineComponent<{}, {}, any>
+  export default component
+}
+
+declare interface Window {
+  canvas: {
+    e: boolean[],
+    x: number,
+    y: string
+  }
+}
+```
+
+## 复杂声明：命名空间与可 import 的类型
+
+若需在 `Window` 上挂载**来自其他模块**的类型，单独一个无 `import` 的全局 `.d.ts` 往往不够；可先建命名空间文件，再在另一份 `env.d.ts` 里合并到 `Window`。
+
+流程概览：新建 `window.d.ts`（namespace + 可 `import`）→ 在仅 `declare` 的 `env.d.ts` 里引用该命名空间类型。
+
+```typescript
+<window.d.ts>
+
+import { CanvasPlus, Canvas } from '@/declare'
+
+declare namespace WindowCanvas {
+  interface CanvasInterface extends Canvas {
+    canvas: CanvasPlus
+  }
+}
+
+export = WindowCanvas
+export as namespace WindowCanvas
+```
+
+```typescript
+<env.d.ts>
+
+/// <reference types="vite/client" />
+
+declare module '*.vue' {
+  import { DefineComponent } from 'vue'
+  const component: DefineComponent<{}, {}, any>
+  export default component
+}
+
+declare interface Window {
+  windowCanvas: WindowCanvas.CanvasInterface
+}
 ```
