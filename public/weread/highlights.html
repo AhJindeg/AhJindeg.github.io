@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>划线随览</title>
+  <style>
+    :root {
+      --bg: #11100e;
+      --surface: #1a1916;
+      --text: #ebe6dc;
+      --muted: #8f897e;
+      --accent: #c4a574;
+      --line: rgba(235, 230, 220, 0.08);
+      --font-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", serif;
+      --font-sans: "PingFang SC", "Microsoft YaHei UI", "Helvetica Neue", sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { color-scheme: dark; }
+
+    body {
+      min-height: 100dvh;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      pointer-events: none;
+      opacity: 0.035;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    .layout {
+      position: relative;
+      z-index: 1;
+      min-height: 100dvh;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      max-width: 52rem;
+      margin: 0 auto;
+      padding: 1.25rem 1.5rem 2rem;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding-bottom: 1.5rem;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .brand {
+      font-size: 0.8125rem;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .count {
+      font-variant-numeric: tabular-nums;
+      font-size: 0.8125rem;
+      color: var(--muted);
+    }
+
+    main {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 2.5rem 0;
+    }
+
+    .card {
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      text-align: left;
+      width: 100%;
+      color: inherit;
+      font: inherit;
+      padding: 0;
+    }
+
+    .card:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 6px;
+      border-radius: 2px;
+    }
+
+    .quote-wrap {
+      position: relative;
+      padding-left: 1.25rem;
+      border-left: 2px solid var(--accent);
+    }
+
+    .quote {
+      font-family: var(--font-serif);
+      font-size: clamp(1.375rem, 4.5vw, 2rem);
+      line-height: 1.65;
+      letter-spacing: 0.02em;
+      font-weight: 400;
+    }
+
+    .meta {
+      margin-top: 2.25rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 1rem;
+    }
+
+    .cover {
+      width: 3rem;
+      height: 4.25rem;
+      object-fit: cover;
+      border-radius: 4px;
+      background: var(--surface);
+      flex-shrink: 0;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .cover[hidden] { display: none; }
+
+    .meta-text {
+      min-width: 0;
+    }
+
+    .book-title {
+      font-size: 1rem;
+      font-weight: 500;
+      line-height: 1.4;
+    }
+
+    .book-author {
+      margin-top: 0.25rem;
+      font-size: 0.875rem;
+      color: var(--muted);
+    }
+
+    .chapter {
+      margin-top: 0.5rem;
+      font-size: 0.8125rem;
+      color: var(--muted);
+    }
+
+    .fade-in {
+      animation: enter 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    @keyframes enter {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .fade-in { animation: none; }
+    }
+
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--line);
+    }
+
+    .hint {
+      font-size: 0.8125rem;
+      color: var(--muted);
+    }
+
+    .actions {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    button.action {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 0.875rem;
+      padding: 0.625rem 1.125rem;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s ease, transform 0.15s ease;
+    }
+
+    button.action:hover {
+      background: #242220;
+    }
+
+    button.action:active {
+      transform: scale(0.98);
+    }
+
+    button.action.primary {
+      background: var(--accent);
+      border-color: transparent;
+      color: #1a1510;
+      font-weight: 500;
+    }
+
+    button.action.primary:hover {
+      background: #d4b88a;
+    }
+
+    button.filter-btn {
+      max-width: 10rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9375rem;
+      line-height: 1.7;
+      padding: 3rem 1rem;
+    }
+
+    .empty code {
+      font-size: 0.8125rem;
+      background: var(--surface);
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+    }
+
+    /* modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(4px);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.2s ease, visibility 0.2s ease;
+    }
+
+    .modal-overlay.open {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .modal {
+      width: min(28rem, 100%);
+      max-height: min(80dvh, 36rem);
+      display: flex;
+      flex-direction: column;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .modal-title {
+      font-size: 1rem;
+      font-weight: 500;
+    }
+
+    .modal-close {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 1.25rem;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0.25rem;
+    }
+
+    .modal-close:hover { color: var(--text); }
+
+    .modal-toolbar {
+      display: flex;
+      gap: 0.5rem;
+      padding: 0.75rem 1.25rem;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .modal-toolbar button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--accent);
+      font-family: var(--font-sans);
+      font-size: 0.8125rem;
+      cursor: pointer;
+      padding: 0.25rem 0;
+    }
+
+    .modal-toolbar button:hover { text-decoration: underline; }
+
+    .modal-body {
+      overflow-y: auto;
+      padding: 0.75rem 1.25rem 1.25rem;
+      flex: 1;
+    }
+
+    .category-group + .category-group {
+      margin-top: 1.25rem;
+    }
+
+    .category-label {
+      font-size: 0.75rem;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+    }
+
+    .book-option {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.625rem;
+      padding: 0.5rem 0;
+      cursor: pointer;
+    }
+
+    .book-option input {
+      margin-top: 0.2rem;
+      accent-color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .book-option-text {
+      min-width: 0;
+      line-height: 1.4;
+    }
+
+    .book-option-title {
+      font-size: 0.875rem;
+    }
+
+    .book-option-meta {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 0.15rem;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.5rem;
+      padding: 1rem 1.25rem;
+      border-top: 1px solid var(--line);
+    }
+
+    @media (max-width: 767px) {
+      .layout { padding: 1rem 1.125rem 1.5rem; }
+      main { padding: 1.75rem 0; }
+      .hint { display: none; }
+      button.filter-btn { max-width: 7rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <header>
+      <div class="brand">微信读书 · 划线随览</div>
+      <div class="header-actions">
+        <button type="button" class="action filter-btn" id="btn-filter" aria-haspopup="dialog">全部书籍</button>
+        <div class="count" id="count"></div>
+      </div>
+    </header>
+
+    <main id="main">
+      <p class="empty">加载中…</p>
+    </main>
+
+    <footer>
+      <p class="hint">← → 顺序 · ↑ ↓ 浏览记录 · 空格随机</p>
+      <div class="actions">
+        <button type="button" class="action primary" id="btn-next">换一条</button>
+      </div>
+    </footer>
+  </div>
+
+  <div class="modal-overlay" id="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modal-title">选择书籍</h2>
+        <button type="button" class="modal-close" id="modal-close" aria-label="关闭">&times;</button>
+      </div>
+      <div class="modal-toolbar">
+        <button type="button" id="btn-select-all">全选</button>
+        <button type="button" id="btn-clear-all">清空（全部随机）</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-footer">
+        <button type="button" class="action" id="btn-cancel">取消</button>
+        <button type="button" class="action primary" id="btn-confirm">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="application/json" id="highlights-data">{"generatedAt": "2026-05-29T03:48:00Z", "total": 251, "books": [{"bookId": "3300080233", "title": "大脑减压的子弹笔记法", "author": "黄钟毅", "cover": "https://cdn.weread.qq.com/weread/cover/82/cpplatform_mazgujofr5k2nshz2yw19u/s_cpplatform_mazgujofr5k2nshz2yw19u1701663016.jpg", "category": "个人成长-认知思维", "highlightCount": 16}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "highlightCount": 73}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "highlightCount": 27}, {"bookId": "758858", "title": "心理暗示力", "author": "埃米尔·库埃", "cover": "https://cdn.weread.qq.com/weread/cover/53/YueWen_758858/s_YueWen_758858.jpg", "category": "心理-心理学应用", "highlightCount": 4}, {"bookId": "3300014122", "title": "改变心理学的40项研究（第7版，中译本）", "author": "[美]罗杰·霍克　著 白学军 等译", "cover": "https://cdn.weread.qq.com/weread/cover/22/3300014122/s_3300014122.jpg", "category": "心理-心理学研究", "highlightCount": 1}, {"bookId": "674044", "title": "我与地坛", "author": "史铁生", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/44/674044/s_674044.jpg", "category": "文学-散文杂著", "highlightCount": 3}, {"bookId": "3300139982", "title": "平原上的娜拉(轻纪实）", "author": "《人物》杂志 安小庆", "cover": "https://cdn.weread.qq.com/weread/cover/43/cpplatform_vnnwfuk9pvytavr4bpkhje/s_cpplatform_vnnwfuk9pvytavr4bpkhje1768477840.jpg", "category": "文学-纪实文学", "highlightCount": 4}, {"bookId": "912824", "title": "爱你就像爱生命", "author": "王小波", "cover": "https://cdn.weread.qq.com/weread/cover/84/yuewen_912824/s_yuewen_9128241776069077.jpg", "category": "文学-经典作品", "highlightCount": 17}, {"bookId": "CB_DLq0IY0JA2AN6xf6xR6ssEFY", "title": "小狗钱钱(套装全2册)", "author": "[德] 博多·舍费尔>>免费分享微信xueba987", "cover": "https://res.weread.qq.com/wrepub/CB_19x7Dh7CLBZj6iJ6goATgEhM_parsecover", "category": "未分类", "highlightCount": 2}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "highlightCount": 29}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "highlightCount": 34}, {"bookId": "23587066", "title": "无伤跑法", "author": "戴剑松 郑家轩", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/66/23587066/s_23587066.jpg", "category": "生活百科-体育", "highlightCount": 2}, {"bookId": "908369", "title": "精准拉伸：疼痛消除和损伤预防的针对性练习", "author": "克里斯蒂安·博格", "cover": "https://cdn.weread.qq.com/weread/cover/97/YueWen_908369/s_YueWen_908369.jpg", "category": "生活百科-体育", "highlightCount": 2}, {"bookId": "43697528", "title": "我们为什么要睡觉？", "author": "马修·沃克", "cover": "https://cdn.weread.qq.com/weread/cover/98/YueWen_43697528/s_YueWen_43697528.jpg", "category": "科学技术-科学科普", "highlightCount": 22}, {"bookId": "3300057053", "title": "一小时漫画资产配置实战法", "author": "管鹏　著/绘", "cover": "https://cdn.weread.qq.com/weread/cover/88/cpplatform_5tlqitnmb5y2k5s888w2en/s_cpplatform_5tlqitnmb5y2k5s888w2en1682327400.jpg", "category": "经济理财-理财", "highlightCount": 1}, {"bookId": "3300090261", "title": "六页备忘录", "author": "[美]卡迈恩·加洛", "cover": "https://cdn.weread.qq.com/weread/cover/2/cpplatform_38fmla4f4qgj8faj4qm6wn/s_cpplatform_38fmla4f4qgj8faj4qm6wn1709801589.jpg", "category": "经济理财-管理", "highlightCount": 14}], "items": [{"bookId": "23587066", "title": "无伤跑法", "author": "戴剑松 郑家轩", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/66/23587066/s_23587066.jpg", "category": "生活百科-体育", "chapter": "第九节 为什么跑步小腿会痛——胫骨内侧应力综合征完全康复方案", "markText": "胫骨内侧应力综合征必做的康复动作胫骨前肌训练：勾脚练习[插图]勾脚练习采用站立位，双脚做勾脚尖动作，尽可能勾脚至最大幅度，可重复30～50次，直至小腿前侧有酸胀感。", "createTime": 1744626655}, {"bookId": "23587066", "title": "无伤跑法", "author": "戴剑松 郑家轩", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/66/23587066/s_23587066.jpg", "category": "生活百科-体育", "chapter": "第九节 为什么跑步小腿会痛——胫骨内侧应力综合征完全康复方案", "markText": "胫骨内侧应力综合征症状该症状表现为小腿前侧或后内侧中下段（内踝上15厘米区域内）较深层的疼痛，运动中疼痛明显，休息后减轻或消失，按压痛，也有表现为胫骨周边疼痛。", "createTime": 1744626429}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "chapter": "“病魔之首”：好大的来头", "markText": "伤者搬运方法适用情况1．扶行法：适用于伤势不重、下肢没有骨折、可自己行走的伤员。2．抱持法：禁用于脊柱损伤、下肢骨折的伤者。3．背负法：不适用于有脊柱、四肢骨折的伤者。4．拖行法：适用于体重较大的人。5．爬行法：适用于急性一氧化碳（煤气）中毒的人。6．椅托式搬运法或轿杠式搬运法：此两种方法适用于意识清楚但体弱的伤者。7．双人拉车式搬运法：这种方法适用于意识不清的伤者，有脊柱和四肢骨折的伤者不能用。此外，不要轻易搬动脊柱受伤的人。", "createTime": 1773373008}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "chapter": "“病魔之首”：好大的来头", "markText": "通常，开放性的骨折要先止血，再固定。注意，是“固定”不是“复位”，更不是“矫正畸形”。固定是为了“制动”，就是限制肢体活动。", "createTime": 1773372896}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "chapter": "“病魔之首”：好大的来头", "markText": "断肢的处理方法1．先止血，再把伤口包扎上，然后再处理断离的肢体。2．断肢千万不能冲洗，再脏也不能冲洗，要保持干燥，拿干净布或毛巾包起来。包完了，放一个塑料袋里系好。3．再找一个塑料袋，里面放上冰块。没有冰块的用冰棍甚至冰箱里的冻鱼冻肉也行，再把装了断肢的塑料袋放进去。为什么要放冰？因为要保持低温，低温下断肢的代谢率低，耗氧低，相对来说，能够耐受更长时间的缺血缺氧，能为断肢再植争取更多的时间。为什么要用两层塑料袋？外层塑料袋是为了提供一个冷冻环境，内层塑料袋是为了防止断肢接触到水，一旦断肢细胞被水泡得肿胀破裂，就无法再植了。为什么要用布包上再放冰里，不直接搁在冰里？因为温度太低了也不行，温度太低，血管会过度收缩，复温的时候会非常困难。", "createTime": 1773319194}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "chapter": "“病魔之首”：好大的来头", "markText": "崴脚的处理方法1．让伤者停止行走、运动等，马上取坐位或者是卧位，把上肢抬高，这样有利于静脉回流。2．马上冷敷，用冰袋或者凉毛巾冷敷。这样能使血管收缩，减少渗出，肿胀也可以减轻。受伤后48小时以内，每2～3小时敷一次，每次15～20分钟。3．冷敷后也不要再动，最好保持足部外高内低的姿势。用宽胶布、三角巾或绷带固定。如果发生骨折，按照骨折固定，然后赶紧上医院。注意：受伤后切忌按摩，24小时内切忌热敷，热敷会使血管扩张，反而会使渗出增多，肿胀就更厉害了。热敷应该在受伤后24～48小时开始。", "createTime": 1773318987}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "chapter": "“病魔之首”：好大的来头", "markText": "烧烫伤后尽快用凉水冲洗伤口，那如果遇到其他的伤口，是不是也可以像烧伤那样，先用水冲洗呢？答案是否定的，而且也不要随便用药。", "createTime": 1773318810}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "chapter": "“病魔之首”：好大的来头", "markText": "烧伤的正确处理方法1．轻度烧伤用流动的凉水（如自来水）冲洗20～30分钟，以不再感到疼痛为止。如果是被强酸、强碱、生石灰灼伤了，立即用布擦一擦、吸一吸，再用大量水彻底冲洗20～30分钟。2．严重烧伤遵循“一冲、二盖、三走”的原则。一冲：尽快用15～25℃的凉水（如自来水）冲洗伤口20分钟。二盖：用干净的布盖住伤口。三走：尽快去医院，请专业医生处理。注意：勿用冰块冷敷、挑破伤口、涂药；粘连的衣服要沿伤口周围剪开。", "createTime": 1773190207}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "chapter": "“病魔之首”：好大的来头", "markText": "包扎是外伤现场急救的重要措施之一，受伤部位经过有效的止血后，均应进行及时、正确的包扎。为什么要学包扎呢？有三个重要的原因：一是加压包扎止血时需要用到；二是包扎能够保护伤口，避免继续损伤和污染；三是包扎可以固定敷料，能减轻伤者的痛苦。学会包扎后，对于生活中的一些小伤，自己就能处理了。", "createTime": 1773189901}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "chapter": "“病魔之首”：好大的来头", "markText": "鼻出血时可采用压迫止血法，正确的做法是身体稍向前倾、低头、张口呼吸，一手的拇指和食指捏住双侧鼻翼，并向后上方压迫。压迫数分钟后，多可达到止血的目的。", "createTime": 1773189784}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "chapter": "“病魔之首”：好大的来头", "markText": "直接压迫出血部位。是现场急救中应用机会最多、最易掌握、最快捷、最有效的即刻止血法，可用于动脉、静脉、毛细血管出血。1．在伤口上覆盖敷料、手帕等材料；2．然后用手指或手掌直接用力压迫，一般数分钟后，出血就可以停止；3．然后加压包扎。", "createTime": 1773104228}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "chapter": "“病魔之首”：好大的来头", "markText": "人体的血量一般占自身体重的7%～8%，一般按8%计算。比如，一个人的体重是50千克，那么他的全身有4000毫升的血液。当出血量达到全身总血量的20%的时候，人就会发生休克。", "createTime": 1773104091}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "chapter": "“病魔之首”：好大的来头", "markText": "癫痫大发作本身对患者可能不会造成什么太大的影响，反而是摔倒的那一瞬间，可能会造成各种各样的外伤。", "createTime": 1772963054}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "chapter": "“病魔之首”：好大的来头", "markText": "这时能做的就是给癫痫患者松开衣领，确保他的气道通畅，注意不要强行约束患者，任其抽搐，并赶紧拨打急救电话。待发作停止后，让患者采取稳定的侧卧位，等待急救车的到来。", "createTime": 1772963023}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "chapter": "“病魔之首”：好大的来头", "markText": "不管怎样，看到老人跌倒了，不要贸然扶起，要先询问、检查。", "createTime": 1772962941}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "chapter": "“病魔之首”：好大的来头", "markText": "不能随意搬动患者，以免加重病情。如果必须要搬运，具体的方法是：一个人托住患者的头部和肩部，一个人托住患者的背部和臀部，另一个人托起患者的腰部和腿，几个人一起用力，将患者平抬到硬的木板床或担架上，而且搬动的时候要保证水平移动，不要抱、拖、背、扛患者。", "createTime": 1772962881}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "chapter": "“病魔之首”：好大的来头", "markText": "为了防止仰卧位导致的舌后坠，以及呕吐物、分泌物引起的窒息，施救者可以将患者放置为“稳定侧卧位”，如果患者口中有呕吐物、分泌物、假牙等异物，应立即清理。", "createTime": 1772962776}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "chapter": "“病魔之首”：好大的来头", "markText": "120到来之前，最重要的是防止窒息", "createTime": 1772962773}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "chapter": "“病魔之首”：好大的来头", "markText": "“就地抢救”是急性心梗的抢救原则之一。但是不能误解了“不能动”。“不能动”是指患者在急性心梗的时候最好躺着别活动，并不是说别人不能“动”患者。", "createTime": 1772883180}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "chapter": "“病魔之首”：好大的来头", "markText": "遇到急性心梗患者，周围的人（如家属）不要随意移动患者！因为移动心梗患者，会增加心肌的耗氧量，这就给心脏增加了额外的负担，很有可能会使心梗的面积继续扩大，加重病情，促发猝死——就“好心帮倒忙”了。", "createTime": 1772883026}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "chapter": "“病魔之首”：好大的来头", "markText": "在亚太地区，造成心血管病的前三位危险因素分别是高血压、吸烟和高血糖。吃的食物能量过高、口味太咸、太油腻，对心脏都不好，因为这些食物会导致血脂浓度突然升高，造成血黏稠度增加，容易引起心梗。", "createTime": 1772873501}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "chapter": "“病魔之首”：好大的来头", "markText": "疼痛，是一种痛苦的体验，同时也是一种警示信号。", "createTime": 1772873209}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "chapter": "“病魔之首”：好大的来头", "markText": "一起来学急救新技能[插图]", "createTime": 1772872339}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "chapter": "“病魔之首”：好大的来头", "markText": "学会心肺复苏，才能应对猝死！每个家庭至少1～2个人学会心肺复苏，猝死悲剧的发生就会大大减少，打完120急救电话后，就不会不知所措了。", "createTime": 1772872264}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "chapter": "“病魔之首”：好大的来头", "markText": "为什么非要等到死了人，才想起学习急救？平时就应该学会急救，以备不时之需。", "createTime": 1772872229}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "chapter": "“病魔之首”：好大的来头", "markText": "大脑是人体耗氧量最高的组织，其重量仅占人体自身重量的2%，血流量却占全身总血流量的15%，而耗氧量占到全身总耗氧量的20%～30%（婴幼儿可高达50%）。", "createTime": 1772872130}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "chapter": "“病魔之首”：好大的来头", "markText": "我们要倡导健康、科学的生活方式，合理膳食、适量运动、戒烟限酒、心理平衡，让猝死的隐形杀手离我们越来越远。", "createTime": 1772872094}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "chapter": "“病魔之首”：好大的来头", "markText": "在人类所有的疾病中，就其突发性、紧迫性、凶险程度和后果而言，无论过去、现在，还是将来，世界上没有任何一种疾病能够与猝死相比，所以它又被列为“病魔之首”。", "createTime": 1772871985}, {"bookId": "25306848", "title": "急救，比医生快一步", "author": "贾大成", "cover": "https://cdn.weread.qq.com/weread/cover/66/YueWen_25306848/s_YueWen_25306848.jpg", "category": "医学健康-医学", "chapter": "“病魔之首”：好大的来头", "markText": "“人的心跳、呼吸停止的时间如果不超过4～6分钟，是很可能被救活的，一旦超过了，脑组织就会发生永久性的损害；如果超过10分钟，人就脑死亡了，根本不可能救活。", "createTime": 1772871927}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "学习如何推举", "markText": "[插图]", "createTime": 1761277555}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "学习如何推举", "markText": "推举的握距是由我们已经知道的简单力学原理决定的。使用这种握距时，无论是从前面看，还是后面看，前臂都处于一种垂直的状态中（图3-8）。这种握距让你的食指处于滚花末端与滚花之外½英寸（1.3厘米）之间的位置。", "createTime": 1761277523}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "推举与卧推", "markText": "在推举中，动力链——在支撑点和被移动的负重之间，负责力的产生和传递的肌肉骨骼系统——始于地面，止于双手中的杠铃杆。", "createTime": 1759824245}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "推举与卧推", "markText": "卧推中的动力链始于杠铃杆正下方的上背部与长凳之间的接触点，止于双手中的杠铃杆。", "createTime": 1759824244}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "推举与卧推", "markText": "任何仰卧在长凳上完成的推举都属于卧推。", "createTime": 1759824243}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "推举与卧推", "markText": "推举是运动训练中最有用的上半身练习动作", "createTime": 1759824242}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "推举与卧推", "markText": "推举涉及我们的整个身体：双脚站在地面上发力，所有躯干肌肉（腹肌和背部肌肉）的使用，髋部、腿部、脚踝、手腕和双脚对身体的稳定作用，以及肩膀、上胸部和手臂协同发力把杠铃举过头顶。", "createTime": 1759824241}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "推举与卧推", "markText": "通过循序渐进的训练，推举、深蹲、硬拉、卧推和力量翻会发展出更大的力量，并且随着运动员变得更加强壮，这些力量能被以正确的模式准确地应用在橄榄球比赛中。", "createTime": 1759824240}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "推举与卧推", "markText": "推举指的是举重者在站姿下只使用肩膀和手臂的力量，把重量过头举起至手臂伸直的动作。", "createTime": 1759812934}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "学习举重", "markText": "如果你的计划中不能有适度热身的时间，那它就根本不能有训练的时间。", "createTime": 1756685481}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "学习举重", "markText": "正式组能够产生相应的训练效应，从而促进训练者力量的增长，因为它们使用的重量是最大的——对新手来说，这种重量是他们从未使用过的。热身组的作用只是让训练者为正式组做好准备，它们不应该妨碍正式组。", "createTime": 1756628617}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "学习举重", "markText": "多组是指用相同重量完成多个正式组。", "createTime": 1756628596}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "学习举重", "markText": "热身组是正式组之前的重量较轻的组。", "createTime": 1756628590}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "学习举重", "markText": "正式组指的是某次训练中使用重量最大的组，导致身体适应过程的刺激实际上是由它们产生的。", "createTime": 1756628585}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "学习举重", "markText": "任何受过伤的身体部位都需要经过额外的热身。", "createTime": 1756628559}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "学习举重", "markText": "热身有两个重要的作用。首先，它可以使软组织——肌肉、肌腱以及构成关节的韧带——变得更暖和。一般的热身练习不但能够提高软组织的温度，还能够动员关节滑液的分泌。这些准备活动包括快速行走、慢跑、骑单车（一种比较好的热身方法，因为膝关节在这项训练中的动作幅度比较大，这样就能够更好地使膝关节为深蹲做好准备），以及使用划船机（最好的一种热身方法，因为它的动作幅度较大，并且训练者的背部、手臂和腿部能够充分参与到这项练习中）。", "createTime": 1756628257}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "计划设计的原则", "markText": "对一位经过训练的运动员来说，硬拉的重量高于深蹲的重量，而深蹲的重量又高于卧推的重量，卧推和力量翻使用的重量比较接近（卧推通常会稍强一点儿），而推举的重量比其余四项都要小", "createTime": 1756627653}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "计划设计的原则", "markText": "[插图]图8-1. 运动表现的进步与训练复杂性相对于时间的普遍关系。请注意，在一段训练生涯中，适应训练的速率会减缓", "createTime": 1756627531}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "计划设计的原则", "markText": "新手每次训练的时候都可以用接近其能力极限的强度来训练，这恰恰是因为他们现有的能力相比其遗传潜能低太多了。这种相对艰苦的训练能够让新手很快变强。", "createTime": 1756627433}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "计划设计的原则", "markText": "一个好计划和一个不太好的计划之间的差别就在于持续刺激身体产生所需的适应过程的能力。", "createTime": 1756627385}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "计划设计的原则", "markText": "我们称之为“新手效应”的现象。简单地说就是，当一个从没有训练过的人开始练习举重的时候——在训练初期他很快就会变得更强，之后随着他变得越来越强，其进步速度反而会变得越来越慢。这就是常见的收益递减法则，", "createTime": 1756627308}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "计划设计的原则", "markText": "运动员的经验越是不足，计划就应该越简单，运动员水平越高，计划就必须越复杂。", "createTime": 1756627297}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "计划设计的原则", "markText": "对一个能发挥实际作用的力量训练计划来说，必须能让你做到一些只有变得更强壮才能完成的事情，而且这种要求必须融入训练计划中。", "createTime": 1756627254}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "计划设计的原则", "markText": "如果你的进步停顿了一段时间，那就试着使自己变得更强壮，然后看看会发生什么吧。", "createTime": 1756627243}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "计划设计的原则", "markText": "力量水平的提高会比任何其他适应过程更能提高运动表现", "createTime": 1756627181}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "计划设计的原则", "markText": "力量是运动能力的基础。", "createTime": 1756627166}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "计划设计的原则", "markText": "锻炼是一种满足自身需要的身体活动，并且是为了眼前的效果——在锻炼中或者刚好在锻炼之后产生的效果。训练是一种心中带有长期目标的身体活动，构成训练的每一次练习都是为了达到这个目标而被专门设计出来的。", "createTime": 1756627148}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "计划设计的原则", "markText": "锻炼和训练是两码事。", "createTime": 1756627111}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "计划设计的原则", "markText": "此外，训练者必须能够从这种刺激中恢复过来。", "createTime": 1756627087}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "计划设计的原则", "markText": "单次组和20次重复组是截然不同的，训练者在做这两件事情的时候，肌肉和神经系统的运作是不一样，它们需要两种不同的生理能力，从而使身体产生不同的适应方式。适应过程会响应刺激而产生，并且会特定地响应那种刺激，因为刺激是导致适应的原因。", "createTime": 1756627069}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "计划设计的原则", "markText": "它会精确地适应施加在身体上的这种刺激。如果你做20次重复的组，你就会变得善于做20次重复的组。如果你做大重量单次组，你会变得更擅长这种训练模式。", "createTime": 1756627061}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "计划设计的原则", "markText": "你的卧推力量不会去适应你在健身房卧推的总次数，或者是你想让自己变强壮的诚挚渴望。它适应的是杠铃训练施加在身体上的刺激。", "createTime": 1756627045}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "8 训练计划", "markText": "皮肤并不“知道”你是否想要它变黑，它只“知道”阳光“告诉”它的事，而太阳只和它“对话”了15分钟。", "createTime": 1756626902}, {"bookId": "30181931", "title": "力量训练套装（共2册）", "author": "马克·瑞比托", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/931/30181931/s_30181931.jpg", "category": "生活百科-体育", "chapter": "学习卧推", "markText": "在学习卧推的开始阶段，保护者的作用是在举重者起杠和收杠的过程中保证举重者的安全。", "createTime": 1753697777}, {"bookId": "3300014122", "title": "改变心理学的40项研究（第7版，中译本）", "author": "[美]罗杰·霍克　著 白学军 等译", "cover": "https://cdn.weread.qq.com/weread/cover/22/3300014122/s_3300014122.jpg", "category": "心理-心理学研究", "chapter": "内容提要", "markText": "全书分为十个专题，分别为：人类行为的生物学基础，意识和知觉，条件作用和学习，认知、记忆和智力，毕生发展，动机和情绪，人格，心理障碍，心理治疗以及人类互动和社会行为。", "createTime": 1764204107}, {"bookId": "3300057053", "title": "一小时漫画资产配置实战法", "author": "管鹏　著/绘", "cover": "https://cdn.weread.qq.com/weread/cover/88/cpplatform_5tlqitnmb5y2k5s888w2en/s_cpplatform_5tlqitnmb5y2k5s888w2en1682327400.jpg", "category": "经济理财-理财", "chapter": "内容提要", "markText": "普通人做投资理财，最重要的就是控制风险，获得稳定收益。", "createTime": 1762224423}, {"bookId": "3300080233", "title": "大脑减压的子弹笔记法", "author": "黄钟毅", "cover": "https://cdn.weread.qq.com/weread/cover/82/cpplatform_mazgujofr5k2nshz2yw19u/s_cpplatform_mazgujofr5k2nshz2yw19u1701663016.jpg", "category": "个人成长-认知思维", "chapter": "2-4 知道每一个当下最佳行动的系统", "markText": "我们必须学会善用这些空闲时间，当这些零碎的时间累积在一起，其实我们会获得非常庞大的时间资源。", "createTime": 1767777638}, {"bookId": "3300080233", "title": "大脑减压的子弹笔记法", "author": "黄钟毅", "cover": "https://cdn.weread.qq.com/weread/cover/82/cpplatform_mazgujofr5k2nshz2yw19u/s_cpplatform_mazgujofr5k2nshz2yw19u1701663016.jpg", "category": "个人成长-认知思维", "chapter": "2-4 知道每一个当下最佳行动的系统", "markText": "什么是情境判断功能呢？就是当各种不同情境之间出现空闲时，系统可以帮助我们选择在这个情境下最适合采取什么行动，这样就可以利用那些我们原本无法好好利用的零碎时间。", "createTime": 1767777627}, {"bookId": "3300080233", "title": "大脑减压的子弹笔记法", "author": "黄钟毅", "cover": "https://cdn.weread.qq.com/weread/cover/82/cpplatform_mazgujofr5k2nshz2yw19u/s_cpplatform_mazgujofr5k2nshz2yw19u1701663016.jpg", "category": "个人成长-认知思维", "chapter": "2-2 行动关联、任务拆解、项目整合的系统", "markText": "项目系统要能帮助我们做出精准的选择，而不是盲目选择，甚至无法选择。", "createTime": 1767777451}, {"bookId": "3300080233", "title": "大脑减压的子弹笔记法", "author": "黄钟毅", "cover": "https://cdn.weread.qq.com/weread/cover/82/cpplatform_mazgujofr5k2nshz2yw19u/s_cpplatform_mazgujofr5k2nshz2yw19u1701663016.jpg", "category": "个人成长-认知思维", "chapter": "2-2 行动关联、任务拆解、项目整合的系统", "markText": "举个例子，当我和妻子想要出境自由行时，我们立即把第一个想到的行动——订国外旅馆，列入待办清单。但是这个行动在待办清单上面好几天，每天都看到也想着要做，但每天晚上我们总是在做其他事情，一直拖延这个行动。这是为什么呢？因为在“订国外旅馆”这个行动前，还有许多行动要做，比如我们要先决定旅行的日期（也是请假的时间）​、设定好每天的主要目的地、规划好预算，这样我们才能知道自己要订什么时间、什么地点、什么类型的旅馆。如果没有先做好前面的行动，后面的行动执行起来就会很难。因为没有前边的准备，根本不可能完成后面的行动。", "createTime": 1767777446}, {"bookId": "3300080233", "title": "大脑减压的子弹笔记法", "author": "黄钟毅", "cover": "https://cdn.weread.qq.com/weread/cover/82/cpplatform_mazgujofr5k2nshz2yw19u/s_cpplatform_mazgujofr5k2nshz2yw19u1701663016.jpg", "category": "个人成长-认知思维", "chapter": "2-2 行动关联、任务拆解、项目整合的系统", "markText": "项目系统还要帮助我们排出优先顺序，决定哪些可以一起做，哪些可以稍后做。", "createTime": 1767777408}, {"bookId": "3300080233", "title": "大脑减压的子弹笔记法", "author": "黄钟毅", "cover": "https://cdn.weread.qq.com/weread/cover/82/cpplatform_mazgujofr5k2nshz2yw19u/s_cpplatform_mazgujofr5k2nshz2yw19u1701663016.jpg", "category": "个人成长-认知思维", "chapter": "2-2 行动关联、任务拆解、项目整合的系统", "markText": "项目系统要帮助我们放下焦虑，因为所有的事项都在它们该在的位置上。", "createTime": 1767777378}, {"bookId": "3300080233", "title": "大脑减压的子弹笔记法", "author": "黄钟毅", "cover": "https://cdn.weread.qq.com/weread/cover/82/cpplatform_mazgujofr5k2nshz2yw19u/s_cpplatform_mazgujofr5k2nshz2yw19u1701663016.jpg", "category": "个人成长-认知思维", "chapter": "2-2 行动关联、任务拆解、项目整合的系统", "markText": "什么是待办清单？就是当我们想知道自己要做什么事情时，打开待办清单，就知道现在可以采取什么行动。", "createTime": 1767777197}, {"bookId": "3300080233", "title": "大脑减压的子弹笔记法", "author": "黄钟毅", "cover": "https://cdn.weread.qq.com/weread/cover/82/cpplatform_mazgujofr5k2nshz2yw19u/s_cpplatform_mazgujofr5k2nshz2yw19u1701663016.jpg", "category": "个人成长-认知思维", "chapter": "第二章 建立什么样的任务管理系统？", "markText": "我们无法在底层的待办清单上做判断，而要站在“项目目标”的高度上进行判断。", "createTime": 1767777123}, {"bookId": "3300080233", "title": "大脑减压的子弹笔记法", "author": "黄钟毅", "cover": "https://cdn.weread.qq.com/weread/cover/82/cpplatform_mazgujofr5k2nshz2yw19u/s_cpplatform_mazgujofr5k2nshz2yw19u1701663016.jpg", "category": "个人成长-认知思维", "chapter": "1-3 子弹任务系统想要达成的三个目标", "markText": "你希望时间管理系统为自己带来什么价值？", "createTime": 1767776904}, {"bookId": "3300080233", "title": "大脑减压的子弹笔记法", "author": "黄钟毅", "cover": "https://cdn.weread.qq.com/weread/cover/82/cpplatform_mazgujofr5k2nshz2yw19u/s_cpplatform_mazgujofr5k2nshz2yw19u1701663016.jpg", "category": "个人成长-认知思维", "chapter": "1-2 建立系统，看似困难，其实很简单", "markText": "建立系统看似走多了一步，其实这才是达成目标最有效的方法。", "createTime": 1767776790}, {"bookId": "3300080233", "title": "大脑减压的子弹笔记法", "author": "黄钟毅", "cover": "https://cdn.weread.qq.com/weread/cover/82/cpplatform_mazgujofr5k2nshz2yw19u/s_cpplatform_mazgujofr5k2nshz2yw19u1701663016.jpg", "category": "个人成长-认知思维", "chapter": "1-3 子弹任务系统想要达成的三个目标", "markText": "什么是真正有效的无压力状态呢？并不是完全不需要再做任何事情，而是明确地知道自己现在应该做什么事情、应该优先开展什么行动。", "createTime": 1764223719}, {"bookId": "3300080233", "title": "大脑减压的子弹笔记法", "author": "黄钟毅", "cover": "https://cdn.weread.qq.com/weread/cover/82/cpplatform_mazgujofr5k2nshz2yw19u/s_cpplatform_mazgujofr5k2nshz2yw19u1701663016.jpg", "category": "个人成长-认知思维", "chapter": "第一章 如何让时间管理真正有效？", "markText": "没有提前建立系统是我们尝试各种时间管理方法都无效的根本原因。", "createTime": 1764223692}, {"bookId": "3300080233", "title": "大脑减压的子弹笔记法", "author": "黄钟毅", "cover": "https://cdn.weread.qq.com/weread/cover/82/cpplatform_mazgujofr5k2nshz2yw19u/s_cpplatform_mazgujofr5k2nshz2yw19u1701663016.jpg", "category": "个人成长-认知思维", "chapter": "1-2 建立系统，看似困难，其实很简单", "markText": "建立系统，其实就是改变自己的习惯流程，当习惯流程改变了，我们想要的改变才会发生。", "createTime": 1764223607}, {"bookId": "3300080233", "title": "大脑减压的子弹笔记法", "author": "黄钟毅", "cover": "https://cdn.weread.qq.com/weread/cover/82/cpplatform_mazgujofr5k2nshz2yw19u/s_cpplatform_mazgujofr5k2nshz2yw19u1701663016.jpg", "category": "个人成长-认知思维", "chapter": "1-2 建立系统，看似困难，其实很简单", "markText": "只有系统的改变才是真正意义上的改变，系统的改变才能带来真正的价值。", "createTime": 1764223582}, {"bookId": "3300080233", "title": "大脑减压的子弹笔记法", "author": "黄钟毅", "cover": "https://cdn.weread.qq.com/weread/cover/82/cpplatform_mazgujofr5k2nshz2yw19u/s_cpplatform_mazgujofr5k2nshz2yw19u1701663016.jpg", "category": "个人成长-认知思维", "chapter": "第一章 如何让时间管理真正有效？", "markText": "子弹笔记是让我们用目录和索引来管理任务与任务之间的联系", "createTime": 1764204596}, {"bookId": "3300080233", "title": "大脑减压的子弹笔记法", "author": "黄钟毅", "cover": "https://cdn.weread.qq.com/weread/cover/82/cpplatform_mazgujofr5k2nshz2yw19u/s_cpplatform_mazgujofr5k2nshz2yw19u1701663016.jpg", "category": "个人成长-认知思维", "chapter": "我如何架构出这套时间管理系统？", "markText": "我们总是想提高自己的效率，希望自己不断地去完成更有价值的事情。从这个角度来说，任何方法都应该是不断调整、不断改变、不断成长的。", "createTime": 1764204435}, {"bookId": "3300090261", "title": "六页备忘录", "author": "[美]卡迈恩·加洛", "cover": "https://cdn.weread.qq.com/weread/cover/2/cpplatform_38fmla4f4qgj8faj4qm6wn/s_cpplatform_38fmla4f4qgj8faj4qm6wn1709801589.jpg", "category": "经济理财-管理", "chapter": "4 概括故事的一句话：你最有价值的思想", "markText": "精确表达，让你的观点清晰、简洁、具体", "createTime": 1771671947}, {"bookId": "3300090261", "title": "六页备忘录", "author": "[美]卡迈恩·加洛", "cover": "https://cdn.weread.qq.com/weread/cover/2/cpplatform_38fmla4f4qgj8faj4qm6wn/s_cpplatform_38fmla4f4qgj8faj4qm6wn1709801589.jpg", "category": "经济理财-管理", "chapter": "4 概括故事的一句话：你最有价值的思想", "markText": "指挥官意图是一种陈述，定义了指挥官对成功结果的愿景：它必须清晰、简明、易于理解。它是任务的全局图，也是概括性陈述。指挥官的意图应当易于识别。首先，它回答了五个W：谁(who)、什么(what)、何时(when)、何地(where)和为什么(why)。其次，指挥官意图会在简报的开头和结尾重复出现。再次，它会以这样的陈述开头：“我们必须完成的最重要的事情是……”", "createTime": 1771671817}, {"bookId": "3300090261", "title": "六页备忘录", "author": "[美]卡迈恩·加洛", "cover": "https://cdn.weread.qq.com/weread/cover/2/cpplatform_38fmla4f4qgj8faj4qm6wn/s_cpplatform_38fmla4f4qgj8faj4qm6wn1709801589.jpg", "category": "经济理财-管理", "chapter": "4 概括故事的一句话：你最有价值的思想", "markText": "吸引人们注意力的秘诀不是消除噪声，而是增强信号。", "createTime": 1771671572}, {"bookId": "3300090261", "title": "六页备忘录", "author": "[美]卡迈恩·加洛", "cover": "https://cdn.weread.qq.com/weread/cover/2/cpplatform_38fmla4f4qgj8faj4qm6wn/s_cpplatform_38fmla4f4qgj8faj4qm6wn1709801589.jpg", "category": "经济理财-管理", "chapter": "3 写作的7个技巧", "markText": "在句子“狐狸快速地穿过树林”中，“穿过”需要在副词“快速地”的修饰之下才能表达出它的意义。更有力的句子应该是“狐狸在树林中飞奔而过”。", "createTime": 1771308800}, {"bookId": "3300090261", "title": "六页备忘录", "author": "[美]卡迈恩·加洛", "cover": "https://cdn.weread.qq.com/weread/cover/2/cpplatform_38fmla4f4qgj8faj4qm6wn/s_cpplatform_38fmla4f4qgj8faj4qm6wn1709801589.jpg", "category": "经济理财-管理", "chapter": "3 写作的7个技巧", "markText": "使用主动语态的句子易于理解，能够更快地切入主题，表达想法所需的词语数量也相对较少。", "createTime": 1771308641}, {"bookId": "3300090261", "title": "六页备忘录", "author": "[美]卡迈恩·加洛", "cover": "https://cdn.weread.qq.com/weread/cover/2/cpplatform_38fmla4f4qgj8faj4qm6wn/s_cpplatform_38fmla4f4qgj8faj4qm6wn1709801589.jpg", "category": "经济理财-管理", "chapter": "3 写作的7个技巧", "markText": "最有说服力的内容放在开头，有趣的内容放在结尾", "createTime": 1771308111}, {"bookId": "3300090261", "title": "六页备忘录", "author": "[美]卡迈恩·加洛", "cover": "https://cdn.weread.qq.com/weread/cover/2/cpplatform_38fmla4f4qgj8faj4qm6wn/s_cpplatform_38fmla4f4qgj8faj4qm6wn1709801589.jpg", "category": "经济理财-管理", "chapter": "2 用简短词汇解释新颖想法", "markText": "用词简短，但要具有启迪性", "createTime": 1771306602}, {"bookId": "3300090261", "title": "六页备忘录", "author": "[美]卡迈恩·加洛", "cover": "https://cdn.weread.qq.com/weread/cover/2/cpplatform_38fmla4f4qgj8faj4qm6wn/s_cpplatform_38fmla4f4qgj8faj4qm6wn1709801589.jpg", "category": "经济理财-管理", "chapter": "2 用简短词汇解释新颖想法", "markText": "简短的词语为上佳，而既古老又简短的词语为上上佳。", "createTime": 1771305264}, {"bookId": "3300090261", "title": "六页备忘录", "author": "[美]卡迈恩·加洛", "cover": "https://cdn.weread.qq.com/weread/cover/2/cpplatform_38fmla4f4qgj8faj4qm6wn/s_cpplatform_38fmla4f4qgj8faj4qm6wn1709801589.jpg", "category": "经济理财-管理", "chapter": "第一部分 沟通的基本要素", "markText": "你总会遇到一些人拒绝简化他们的信息。他们沉迷于自己的智慧，自得于自己的资历，迷恋以往的经验。他们永远不会用一个短词来替换一个长词。为什么？因为他们是长词人(sesquipedalians)。你没看错，“长词人”是一个真正存在的单词。长词人喜欢使用多音节的、难以发音和理解的词语。你可不要被他们吓倒。一位私募投资公司的创始人（他也是一位亿万富翁）曾经告诉我，在他看来，申请他公司的商科毕业生最大的缺点就是无法将他们的工作成果和想法用简单的语言表达出来。他们的演说看起来面面俱到，技术性很强，却完全难以理解且无法让人记住。", "createTime": 1771305232}, {"bookId": "3300090261", "title": "六页备忘录", "author": "[美]卡迈恩·加洛", "cover": "https://cdn.weread.qq.com/weread/cover/2/cpplatform_38fmla4f4qgj8faj4qm6wn/s_cpplatform_38fmla4f4qgj8faj4qm6wn1709801589.jpg", "category": "经济理财-管理", "chapter": "第一部分 沟通的基本要素", "markText": "当共同的目标、愿景和优先事项被简明、精练、一致地表达出来时，人们会围绕这些目标团结起来。", "createTime": 1771304686}, {"bookId": "3300090261", "title": "六页备忘录", "author": "[美]卡迈恩·加洛", "cover": "https://cdn.weread.qq.com/weread/cover/2/cpplatform_38fmla4f4qgj8faj4qm6wn/s_cpplatform_38fmla4f4qgj8faj4qm6wn1709801589.jpg", "category": "经济理财-管理", "chapter": "第一部分 沟通的基本要素", "markText": "贝佐斯的毕业典礼演讲是由1353个单词和88个句子组成的，经“易读性评分”判定为适合七年级学生的阅读水平。易读性评分是衡量写作质量的标准之一，这个分数体现了普通读者理解这篇文章的难度。因此可以说，根据评分得出的结论，贝佐斯在普林斯顿大学毕业典礼上的演讲，可以被至少受过七年级教育（大约12岁）的读者理解。", "createTime": 1771297935}, {"bookId": "3300090261", "title": "六页备忘录", "author": "[美]卡迈恩·加洛", "cover": "https://cdn.weread.qq.com/weread/cover/2/cpplatform_38fmla4f4qgj8faj4qm6wn/s_cpplatform_38fmla4f4qgj8faj4qm6wn1709801589.jpg", "category": "经济理财-管理", "chapter": "第一部分 沟通的基本要素", "markText": "如果你是在为广大成人读者写作，你应该努力达到哪个年级的易读性水平？答案可能会令你大吃一惊：八年级的水平。", "createTime": 1771297915}, {"bookId": "3300090261", "title": "六页备忘录", "author": "[美]卡迈恩·加洛", "cover": "https://cdn.weread.qq.com/weread/cover/2/cpplatform_38fmla4f4qgj8faj4qm6wn/s_cpplatform_38fmla4f4qgj8faj4qm6wn1709801589.jpg", "category": "经济理财-管理", "chapter": "第一部分 沟通的基本要素", "markText": "聪明是一种天赋，而善良是一种选择。天赋很容易获得，毕竟它们是与生俱来的，选择却颇为不易。然而最终，我们的选择成就了我们的人生。", "createTime": 1771297582}, {"bookId": "3300090261", "title": "六页备忘录", "author": "[美]卡迈恩·加洛", "cover": "https://cdn.weread.qq.com/weread/cover/2/cpplatform_38fmla4f4qgj8faj4qm6wn/s_cpplatform_38fmla4f4qgj8faj4qm6wn1709801589.jpg", "category": "经济理财-管理", "chapter": "前言 永远的第一天", "markText": "无论愿景多么宏伟，没有蓝图都无法实现。", "createTime": 1767778270}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART11 必须吃早餐的话，该吃什么", "markText": "就像吸烟者用他们的寿命来换取吸烟的乐趣一样，你也必须决定什么更重要", "createTime": 1772871555}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART11 必须吃早餐的话，该吃什么", "markText": "如果你身形苗条、匀称，而且是年轻人，也找不到不吃早餐的理由，你就没必要不吃早餐！只要你能避免吃碳水化合物和糖，就没必要不享受早餐带来的愉悦", "createTime": 1772871474}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART11 必须吃早餐的话，该吃什么", "markText": "谁知道呢，也许我们也能活到100岁。", "createTime": 1772871464}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART11 必须吃早餐的话，该吃什么", "markText": "当你感到疲惫、无聊和痛苦时，你不想吃沉闷的有益于健康的食物。你想吃点“美味”的东西。总会有一些便宜但美味的食物来诱惑你", "createTime": 1772871453}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART11 必须吃早餐的话，该吃什么", "markText": "“不要吃任何你祖母肚子里的微生物不认识的食物。”", "createTime": 1772871433}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART11 必须吃早餐的话，该吃什么", "markText": "“吃真正的食物。不要多吃。以植物为主。”", "createTime": 1772871429}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART11 必须吃早餐的话，该吃什么", "markText": "肠道菌群能决定我们的胰岛素抵抗倾向，从而决定我们的体重。", "createTime": 1772871399}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART11 必须吃早餐的话，该吃什么", "markText": "最好的纤维来自自然生长的水果和蔬菜：虽然蔬果汁中也有纤维，但是经过机械打碎，不如原本的纤维效果好。你添加到食物中的任何纤维，虽然有总比没有好，但是效果都比不上那些天然富含纤维的食物", "createTime": 1772871387}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART11 必须吃早餐的话，该吃什么", "markText": "多吃坚果，但不要只吃坚果！", "createTime": 1772871366}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART11 必须吃早餐的话，该吃什么", "markText": "坚果可能都对我们有益，核桃中包括亚油酸在内的奥米茄3多不饱和脂肪酸含量尤其丰富，特别有益于健康", "createTime": 1772871360}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART11 必须吃早餐的话，该吃什么", "markText": "适合油炸的油脂，应该与适合生食的油脂区分开。", "createTime": 1772871303}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART11 必须吃早餐的话，该吃什么", "markText": "而且既然人类进化成了杂食性动物，我猜杂食很可能是一种健康的饮食。", "createTime": 1772871278}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART11 必须吃早餐的话，该吃什么", "markText": "问：有些人离不开早餐，他们应该吃什么？答：理想的早餐是一两个煮鸡蛋，然后再吃点草莓加奶油。", "createTime": 1772871161}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART10 胰岛素如何杀死我们", "markText": "伦敦国王学院的蒂姆·斯佩克特和他的同事们，对大约300名健康女性双胞胎进行研究后发现，她们的腿部肌肉力量（身体素质指数）与她们预防痴呆症的能力，以及大脑的尺寸密切相关：身体素质能预防阿尔茨海默病。", "createTime": 1772871141}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART10 胰岛素如何杀死我们", "markText": "7种致病风险因素分别是：受教育程度低、高血压、肥胖、糖尿病、缺乏运动、吸烟和抑郁。", "createTime": 1772871130}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART10 胰岛素如何杀死我们", "markText": "当患者因为过度进食产生胰岛素抵抗时，胰岛素抵抗会延伸至大脑，并造成伤害", "createTime": 1772871109}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART10 胰岛素如何杀死我们", "markText": "阿尔茨海默病可视为一种大脑特异性糖尿病", "createTime": 1772871105}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART10 胰岛素如何杀死我们", "markText": "超重和肥胖与胰岛素水平升高有关，因此也是癌症的危险因素，与超重和肥胖关系最密切的癌症包括乳腺癌（绝经后妇女）、结肠癌、直肠癌、子宫内膜癌、胰腺癌、食管癌、肾癌、胆囊癌和肝癌。", "createTime": 1772871079}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART10 胰岛素如何杀死我们", "markText": "总之，断食对人体有益，在所有断食法中，不吃早餐和夜宵是最健康的。", "createTime": 1772870532}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART10 胰岛素如何杀死我们", "markText": "人体至少有两套昼夜节律，它们可以互不干扰，独立运行。众", "createTime": 1772870464}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART10 胰岛素如何杀死我们", "markText": "摄入自主进食热量的60%—75%，它们的寿命能延长50%，", "createTime": 1772870368}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART10 胰岛素如何杀死我们", "markText": "杰拉尔德·雷文已经证明，人体中的胰岛素抵抗，约一半是先天性的，我们对此无能为力（有些人就是比其他人幸运），但另一半可归因于体重、饮食和运动，对此我们可以有所作为", "createTime": 1772870330}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART10 胰岛素如何杀死我们", "markText": "运动有两个目的：一是减轻体重，二是能提高胰岛素的敏感性。", "createTime": 1772870256}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART10 胰岛素如何杀死我们", "markText": "在12周内，运动与节食相结合的人，平均减掉了6千克体重", "createTime": 1772870244}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART10 胰岛素如何杀死我们", "markText": "实际上，减重以及保持体重的最佳策略是，运动与限制卡路里摄入相结合：单独执行任意一项，都不是最优选，二者同时进行，能强化彼此的效能。", "createTime": 1772870216}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART10 胰岛素如何杀死我们", "markText": "有些做运动的人体重甚至会增加，因为他们不仅其余时间不想动，还会因为自己在健身房做了“正确”的事，通过大吃大喝奖励自己。", "createTime": 1772870211}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART10 胰岛素如何杀死我们", "markText": "代谢综合征中的肥胖症会导致全身性的炎症，炎症会强化胰岛素抵抗（现在已经不是感染横行的年代），胰岛素抵抗会助长代谢综合征，代谢综合征会杀死我们。", "createTime": 1772870019}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART10 胰岛素如何杀死我们", "markText": "肥胖症患者血液中的脂肪细胞会分泌炎性化学物质，如果是在野生环境下，这种物质能救命，在当今清洁的文明社会反而成了一大麻烦，因为我们不仅不需要过度活跃的免疫/炎症系统，出人意料的是，炎性化学物质还会诱发胰岛素抵抗。", "createTime": 1772759549}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART10 胰岛素如何杀死我们", "markText": "脂肪细胞充盈时分泌的瘦素，不仅能抑制食欲，还能刺激免疫系统，通过抵御感染，帮我们维持生命。饥饿的人，体内瘦素水平非常低，由于免疫系统受到压制，非常容易感染。", "createTime": 1772759308}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART10 胰岛素如何杀死我们", "markText": "将炎症描述为，组织受到损伤后，身体表现出的四重反应（疼痛、发热、泛红和肿胀）。后来又加上了第五重反应（失去功能）。", "createTime": 1772759134}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART8 胰岛素，伟大的反叛者", "markText": "[插图]图21.2　甘油三酯和游离脂肪酸的关系", "createTime": 1772758418}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART8 胰岛素，伟大的反叛者", "markText": "皮质醇是具有警觉性的激素：清晨，血液循环里的皮质醇浓度升高（帮助我们醒来），到了晚上就会下降（帮助我们入睡）。皮质醇的作用是强化人的警觉意识。", "createTime": 1772758357}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART8 胰岛素，伟大的反叛者", "markText": "由于胰岛素浓度不断升高，细胞对胰岛素的抵抗不断加强，最终导致血糖值开始升高", "createTime": 1772758150}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART8 胰岛素，伟大的反叛者", "markText": "我们吃东西并非单纯为了满足身体的进食欲望，还为了满足社会性和心理性的进食欲望，社会信号会让瘦素无法发挥作用。", "createTime": 1772758079}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART8 胰岛素，伟大的反叛者", "markText": "体重增加是暴饮暴食带来的危害中最不值一提的。最大的危害是胰岛素抵抗，足以害死三分之一的人类。", "createTime": 1772757896}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART8 胰岛素，伟大的反叛者", "markText": "由于人们总是低估自己的进食量，因此无法准确报告自己的食物摄入量", "createTime": 1772757729}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART8 胰岛素，伟大的反叛者", "markText": "公众健康的头号敌人，是包含胰岛素抵抗在内的代谢综合征，而不是糖", "createTime": 1772757720}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART8 胰岛素，伟大的反叛者", "markText": "一个人是否有肥胖症不能简单地通过体重判断，而要通过体质指数判定，利用简单的公式计算即可，即体质指数等于体重（千克）除以身高（米）的平方（BMI = 体重/身高²），需要注意的是，体质指数升高不一定表示累积了多余脂肪，对于那些超级健硕的人来说，体质指数上升表示累积了肌肉，但是对于一般大众来说，体质指数通常与脂肪累积密切相关，同时需要针对不同个体的身高差异，进行校正。", "createTime": 1772757519}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART8 胰岛素，伟大的反叛者", "markText": "我们吃东西的时候，肠道会将这三类食物消化成各自的简单形态，这多亏了胰腺分泌的消化酶进入肠道发挥作用。因此，脂肪会分解成脂肪酸和胆固醇，蛋白质会分解成氨基酸，碳水化合物会分解成糖。充足的营养通过血管和淋巴管提供给肠道，同时在消化过程中，食物的养分会进入血液循环。胰岛素的工作就是处理其中的一种养分，也就是被称为葡萄糖的糖（葡萄糖“glucose”来自希腊词汇glykys，意为“甘甜”）。", "createTime": 1772757398}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART8 胰岛素，伟大的反叛者", "markText": "认识到1型糖尿病，也就是苏胥如塔描述的“天生的”类型，其特征是血液中缺乏胰岛素；2型糖尿病，即苏胥如塔口中 “体形肥胖，喜欢在床上躺着或靠着垫子”的类型，其特征是血液中有胰岛素", "createTime": 1772757354}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART7 早餐如何致命", "markText": "为了取得最佳减肥效果，我们或许应该将人群分为胰岛素抵抗者和非胰岛素抵抗者，为他们提供个性化的饮食", "createTime": 1772757212}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART7 早餐如何致命", "markText": "就算我们完全不吃糖跟碳水化合物，我们也不会出现戒断反应，不会头疼、出汗。因为你的身体会生产糖……所以不会有任何不好的反应。", "createTime": 1772585535}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART7 早餐如何致命", "markText": "2型糖尿病患者一定要少摄入碳水化合物，因为2型糖尿病本身就是一种葡萄糖不耐受疾病", "createTime": 1772585505}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART7 早餐如何致命", "markText": "膳食胆固醇不会给人造成危害：大部分胆固醇都是肝脏合成的，当我们吸收食物中的胆固醇时，肝脏就会降低合成胆固醇的效率。", "createTime": 1772585181}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART6 误导性实验", "markText": "早餐永远是危险的一餐，而且在减重过程中，晚餐也会变得危险。", "createTime": 1772585084}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART6 误导性实验", "markText": "早餐对健康人群是危险的。", "createTime": 1772585076}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART6 误导性实验", "markText": "早餐摄入的卡路里占比20%，午餐和晚餐分别占40%。在这种情况下，他们三餐的血糖和胰岛素反应相近，也就是说，早餐对血糖和胰岛素的刺激效果是午餐和晚餐的两倍。因此对于健康的人来说，早餐也是有危险的：健康的人早上的胰岛素抵抗性比较高", "createTime": 1764810044}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART6 误导性实验", "markText": "早上出现了胰岛素抵抗，也就意味着早餐是危险的一餐", "createTime": 1764810030}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART4 早餐悖论", "markText": "根据上述各种各样的研究，事情应该是这样的：[插图]", "createTime": 1764809940}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART4 早餐悖论", "markText": "睡眠不足会导致血液中包括皮质醇、某些促炎因子和游离脂肪酸在内的压力化合物水平升高，因此对人体造成伤害。这些物质也会促进胰岛素抵抗，从而引发肥胖症和2型糖尿病。", "createTime": 1764809934}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART6 误导性实验", "markText": "在回到这个问题之前，我们先复习一下三个著名的生物学知识点：• 血糖水平高是危险的• 胰岛素是一种降低血糖水平的激素• 出现某些情况时，我们的身体会抵抗胰岛素发挥降低血糖的作用。正如我们看到的，人类在早上出现胰岛素抵抗，是自然现象", "createTime": 1764809545}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART5 世界名校之间的早餐战争", "markText": "饮食习惯可能是生活方式稳定或一般追求健康行为的一个标志", "createTime": 1748491484}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART4 早餐悖论", "markText": "社交时差型不吃早餐和社交时差型吸烟、喝酒，以及社交时差型压力、萎靡、肥胖、糖尿病一样，都只是社交时差的一个表征。往往引发这些并发症的不是不吃早餐，而是社交时差。", "createTime": 1748491233}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART4 早餐悖论", "markText": "早餐“不会让你减轻体重”，因此没必要去虚构一个神乎其神的“快速启动新陈代谢”假说，来解释吃早餐能减轻体重这件事。前提条件根本就不存在。", "createTime": 1748491096}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART4 早餐悖论", "markText": "肥胖的人可能一直吃早餐，然后变得肥胖，但是他们会上报说自己没吃早餐。", "createTime": 1747109496}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART4 早餐悖论", "markText": "现代医生给出的建议有时候是错误的，医生给出的早餐建议也不例外。", "createTime": 1747109474}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART4 早餐悖论", "markText": "两个体重与身形差不多的人，一个原本肥胖，一个从未肥胖过，前者必须比后者每天少摄取300至400卡路里的热量，才能维持跟对方相同的体重。", "createTime": 1747108884}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART4 早餐悖论", "markText": "节食的人摄入适量蛋白质并外加运动，有助于维持肌肉量。", "createTime": 1747108764}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART4 早餐悖论", "markText": "并非体重取决于吃不吃早餐，而是吃不吃早餐取决于体重", "createTime": 1747108663}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART3 早餐迷思", "markText": "如果你和另外一个人一起吃饭，你的进食量会增加35%；如果你和三个人一起吃饭，你的进食量会增加75%；如果你和六个人一起吃饭，你的进食量会增加96%。", "createTime": 1747108591}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART3 早餐迷思", "markText": "食物的分量会影响我们的进食量。", "createTime": 1747108347}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART3 早餐迷思", "markText": "牛奶原本只是用来喂养婴儿的，牛奶中含有一种名为乳糖的糖分，一般情况下，只有婴儿才能舒舒服服地吸收，因为只有婴儿的肠道才能生成用来消化这种糖的乳糖酶。", "createTime": 1747107974}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART3 早餐迷思", "markText": "吃天然食品，而非加工食品。避免吃谷物早餐", "createTime": 1747010883}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART3 早餐迷思", "markText": "谷物早餐并不健康。谷物早餐主要是掺杂了糖分的碳水化合物，很难想象还有比这更糟糕的早餐了。", "createTime": 1747010794}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART2 可疑的早餐拥护者", "markText": "食品和饮料公司也会操纵一些出版物。", "createTime": 1746938451}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART2 可疑的早餐拥护者", "markText": "科学家对药物安全性的看法与他们和医药制造商的财务关系之间存在很紧密的联系。", "createTime": 1746938431}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART2 可疑的早餐拥护者", "markText": "饱食会缩短人的寿命。", "createTime": 1746938286}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART2 可疑的早餐拥护者", "markText": "劳动者可以一天吃三顿饭，但是对于休息的人来说，一天吃两顿饭就足够了。", "createTime": 1746938275}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART1 我的亲身经历，第一集", "markText": "糖尿病患者在不吃早餐期间，早上的血糖值会持续下降，状态令人满意。虽然在这期间，他们的午餐和晚餐吃得相对较多，饭后血糖值也高于吃早餐的日子，但是血糖值上升的幅度较小，比吃早餐后的飙升要安全得多。", "createTime": 1746937186}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "PART1 我的亲身经历，第一集", "markText": "对于2型糖尿病患者来说，早餐就是一天中最危险的一餐。", "createTime": 1746578575}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "前言", "markText": "早餐是一天中最重要的一餐或许不假，但前提是不要吃。", "createTime": 1746578450}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "前言", "markText": "禁食是一种非常健康的状态。处于禁食阶段时，我们的胰岛素浓度会降低，血糖、甘油三酯和胆固醇的浓度也同样会降低。", "createTime": 1746578401}, {"bookId": "3300129942", "title": "我，不吃早餐！", "author": "泰伦斯·基利", "cover": "https://cdn.weread.qq.com/weread/cover/25/cpplatform_5w3wdpnfgictrvyphugxc3/s_cpplatform_5w3wdpnfgictrvyphugxc31736244772.jpg", "category": "医学健康-健康", "chapter": "序言", "markText": "吃任何谷物都会大幅度增加全天的卡路里摄入总量，只有完全不吃早餐，才会降低卡路里的总摄入量。", "createTime": 1746578375}, {"bookId": "3300139982", "title": "平原上的娜拉(轻纪实）", "author": "《人物》杂志 安小庆", "cover": "https://cdn.weread.qq.com/weread/cover/43/cpplatform_vnnwfuk9pvytavr4bpkhje/s_cpplatform_vnnwfuk9pvytavr4bpkhje1768477840.jpg", "category": "文学-纪实文学", "chapter": "“病人”", "markText": "她两边都想做好。她的痛苦就来自于，你既生活在这个现实中，家务你得干，娃和老人你还得管，然后你又有那么多想法。", "createTime": 1744935619}, {"bookId": "3300139982", "title": "平原上的娜拉(轻纪实）", "author": "《人物》杂志 安小庆", "cover": "https://cdn.weread.qq.com/weread/cover/43/cpplatform_vnnwfuk9pvytavr4bpkhje/s_cpplatform_vnnwfuk9pvytavr4bpkhje1768477840.jpg", "category": "文学-纪实文学", "chapter": "因此只得走", "markText": "那场雪中的谈话，像一场高烧的序幕，将她的生活拉入了翻搅不停的岩浆之中。她不知道自己的话，击中了平原外无数陌生人的心，她只感到自己成了村里那个“瞎想，胡扯，想的东西一点儿都不实际”的女人。", "createTime": 1744934764}, {"bookId": "3300139982", "title": "平原上的娜拉(轻纪实）", "author": "《人物》杂志 安小庆", "cover": "https://cdn.weread.qq.com/weread/cover/43/cpplatform_vnnwfuk9pvytavr4bpkhje/s_cpplatform_vnnwfuk9pvytavr4bpkhje1768477840.jpg", "category": "文学-纪实文学", "chapter": "失踪的女人", "markText": "我不要我什么都不知道，然后我就很满足。有饭吃，有衣穿，有房住，这就很好了。我不满足这些的，我想要充实的生活，我想要知识，我想看书，我想看电视，从电视上得到我想要得到的东西——因为我不能出去。", "createTime": 1744723562}, {"bookId": "3300139982", "title": "平原上的娜拉(轻纪实）", "author": "《人物》杂志 安小庆", "cover": "https://cdn.weread.qq.com/weread/cover/43/cpplatform_vnnwfuk9pvytavr4bpkhje/s_cpplatform_vnnwfuk9pvytavr4bpkhje1768477840.jpg", "category": "文学-纪实文学", "chapter": "失踪的女人", "markText": "我宁可痛苦，我不要麻木", "createTime": 1744591903}, {"bookId": "43697528", "title": "我们为什么要睡觉？", "author": "马修·沃克", "cover": "https://cdn.weread.qq.com/weread/cover/98/YueWen_43697528/s_YueWen_43697528.jpg", "category": "科学技术-科学科普", "chapter": "03 睡眠的定义和形成 时间膨胀与1952年一个关于婴儿的发现", "markText": "在这种先由非快速眼动睡眠在前半夜占主导，紧接着快速眼动睡眠在凌晨占主导的模式中存在一个风险，这是大多数普通人都不知道的。让我们假设你今晚在午夜时分入睡。但因为你有一个晨会，或者你是一名运动员而教练要求你提前进行晨练，你就不能在早上8点才醒来以保证8个小时的睡眠，而是必须在早上6点起床。那么你会失去多少睡眠？按理说，答案应当是25%，因为早上6点起床会减少2个小时的睡眠时间，而通常的睡眠时间是8小时。但这并不完全正确。因为你的大脑最渴望的大部分快速眼动睡眠都被安排在了夜晚的最后一段时间里，也就是早晨的晚些时候，所以即使你的睡眠时间只减少了25%，你也会损失60%到90%的快速眼动睡眠。", "createTime": 1778658502}, {"bookId": "43697528", "title": "我们为什么要睡觉？", "author": "马修·沃克", "cover": "https://cdn.weread.qq.com/weread/cover/98/YueWen_43697528/s_YueWen_43697528.jpg", "category": "科学技术-科学科普", "chapter": "03 睡眠的定义和形成 时间膨胀与1952年一个关于婴儿的发现", "markText": "在前半夜占据主导地位的深度非快速眼动睡眠的一个关键功能是淘汰和去除不必要的神经连接。相比之下，在晚些时候开始占上风的快速眼动睡眠的做梦阶段，则在加强这些连接方面起着重要作用。", "createTime": 1778658432}, {"bookId": "43697528", "title": "我们为什么要睡觉？", "author": "马修·沃克", "cover": "https://cdn.weread.qq.com/weread/cover/98/YueWen_43697528/s_YueWen_43697528.jpg", "category": "科学技术-科学科普", "chapter": "03 睡眠的定义和形成 时间膨胀与1952年一个关于婴儿的发现", "markText": "在从埃斯特尔的睡眠中获得启示后的几年里，我们了解到，睡眠的两个阶段——非快速眼动睡眠和快速眼动睡眠——整个夜间都在大脑中进行着反反复复的拉锯战，目的是夺取主导地位。这两者之间的大脑战争每90分钟就会发生一次输赢的转换[插图]，先是非快速眼动睡眠占统治地位，接着快速眼动睡眠就会东山再起。战斗一结束，就会立即重新开始，每90分钟上演一次。", "createTime": 1778658402}, {"bookId": "43697528", "title": "我们为什么要睡觉？", "author": "马修·沃克", "cover": "https://cdn.weread.qq.com/weread/cover/98/YueWen_43697528/s_YueWen_43697528.jpg", "category": "科学技术-科学科普", "chapter": "03 睡眠的定义和形成 时间膨胀与1952年一个关于婴儿的发现", "markText": "神经时间的大幅度减速，也许就是我们相信梦中的生活比时钟所宣称的时间要长得多的原因。", "createTime": 1778658253}, {"bookId": "43697528", "title": "我们为什么要睡觉？", "author": "马修·沃克", "cover": "https://cdn.weread.qq.com/weread/cover/98/YueWen_43697528/s_YueWen_43697528.jpg", "category": "科学技术-科学科普", "chapter": "03 睡眠的定义和形成 时间膨胀与1952年一个关于婴儿的发现", "markText": "梦中感受到的时间膨胀，甚至会长于睡眠本身。梦中的时间并不是真正的时间，它通常被拉长了。", "createTime": 1778658220}, {"bookId": "43697528", "title": "我们为什么要睡觉？", "author": "马修·沃克", "cover": "https://cdn.weread.qq.com/weread/cover/98/YueWen_43697528/s_YueWen_43697528.jpg", "category": "科学技术-科学科普", "chapter": "02 咖啡因、时差和褪黑激素 怎样控制你的睡眠节奏", "markText": "抛开睡眠剥夺的极端例子不谈，你怎么知道自己的常规睡眠是否充足呢？要想详细地解答这个问题，需要进行临床睡眠评估，而一个较为容易的经验性方法就是回答两个简单的问题。第一题，早上醒来后，你能在上午10点或11点再次睡着吗？如果答案是“是”，那么你可能没有达到充分的睡眠时间或睡眠质量不佳。第二题，在中午之前，你能不能在不摄入咖啡因的情况下保持最佳状态？如果答案是“不”，那么你很可能是在私自用咖啡因类药物来应对长期睡眠不足。", "createTime": 1778658007}, {"bookId": "43697528", "title": "我们为什么要睡觉？", "author": "马修·沃克", "cover": "https://cdn.weread.qq.com/weread/cover/98/YueWen_43697528/s_YueWen_43697528.jpg", "category": "科学技术-科学科普", "chapter": "02 咖啡因、时差和褪黑激素 怎样控制你的睡眠节奏", "markText": "通过保持清醒，阻断由睡眠开启的腺苷排放通道，导致大脑无法摆脱化学的睡眠压力。已经积累起来的腺苷水平继续不断上升。这应该意味着，你清醒的时间越长，就会感觉越困倦。但事实并不是这样。尽管你在整个夜间都感到越来越困倦，并在早上5点到6点达到清醒的最低点，但在这之后，你会恢复一些精力。可是在腺苷水平和相应的睡眠压力都持续增加的情况下，这又怎么可能呢？答案在你的24小时昼夜节律中，它可以暂时将你从疲惫中拯救出来。与睡眠压力不同，你的昼夜节律从来不关心你是睡着了还是醒着。它缓慢而有节奏地严格按照昼夜变化来下降和上升。不管你的大脑中有多少由腺苷带来的睡眠压力存在，24小时昼夜节律的周期仍会像平常一样循环，无视你持续缺乏睡眠的事实。", "createTime": 1778633917}, {"bookId": "43697528", "title": "我们为什么要睡觉？", "author": "马修·沃克", "cover": "https://cdn.weread.qq.com/weread/cover/98/YueWen_43697528/s_YueWen_43697528.jpg", "category": "科学技术-科学科普", "chapter": "02 咖啡因、时差和褪黑激素 怎样控制你的睡眠节奏", "markText": "体内的咖啡因水平在口服约三十分钟后达到顶峰。然而，问题在于咖啡因会在你的体内持续存在。药理学中，我们讨论药物疗效时会用到“半衰期”这一术语。简单来说，就是指机体代谢掉药物浓度的50%所消耗的时间。咖啡因的平均半衰期为5～7小时。假设你在晚饭后7∶30左右喝了一杯咖啡。这就意味着在凌晨1∶30，可能有50%的咖啡因仍然具有活性，而且继续在你的脑组织中循环。换句话说，到凌晨1∶30的时候，你只代谢掉了晚餐时摄入咖啡因的一半。", "createTime": 1778632999}, {"bookId": "43697528", "title": "我们为什么要睡觉？", "author": "马修·沃克", "cover": "https://cdn.weread.qq.com/weread/cover/98/YueWen_43697528/s_YueWen_43697528.jpg", "category": "科学技术-科学科普", "chapter": "02 咖啡因、时差和褪黑激素 怎样控制你的睡眠节奏", "markText": "大脑中腺苷增加的一个后果就是人们越来越渴望睡眠。这就是所谓的睡眠压力，它是决定你什么时候感到困倦、该上床睡觉的第二种力量。", "createTime": 1778632915}, {"bookId": "43697528", "title": "我们为什么要睡觉？", "author": "马修·沃克", "cover": "https://cdn.weread.qq.com/weread/cover/98/YueWen_43697528/s_YueWen_43697528.jpg", "category": "科学技术-科学科普", "chapter": "02 咖啡因、时差和褪黑激素 怎样控制你的睡眠节奏", "markText": "你的24小时昼夜节律是决定清醒和睡眠的两个因素之一。第二个因素就是睡眠压力。", "createTime": 1777263594}, {"bookId": "43697528", "title": "我们为什么要睡觉？", "author": "马修·沃克", "cover": "https://cdn.weread.qq.com/weread/cover/98/YueWen_43697528/s_YueWen_43697528.jpg", "category": "科学技术-科学科普", "chapter": "02 咖啡因、时差和褪黑激素 怎样控制你的睡眠节奏", "markText": "褪黑激素药物存在着很显著的睡眠安慰剂效应[插图]，这一点不应被低估：毕竟，安慰剂效应是整个药理学中最可靠的效果了。", "createTime": 1777263357}, {"bookId": "43697528", "title": "我们为什么要睡觉？", "author": "马修·沃克", "cover": "https://cdn.weread.qq.com/weread/cover/98/YueWen_43697528/s_YueWen_43697528.jpg", "category": "科学技术-科学科普", "chapter": "02 咖啡因、时差和褪黑激素 怎样控制你的睡眠节奏", "markText": "褪黑激素的作用是提供正式的指令开始睡眠，但不参与睡眠竞赛本身。", "createTime": 1777263345}, {"bookId": "43697528", "title": "我们为什么要睡觉？", "author": "马修·沃克", "cover": "https://cdn.weread.qq.com/weread/cover/98/YueWen_43697528/s_YueWen_43697528.jpg", "category": "科学技术-科学科普", "chapter": "02 咖啡因、时差和褪黑激素 怎样控制你的睡眠节奏", "markText": "尽管人类显示出一种固定的24小时作息模式，每个人各自的高峰和低谷却有着明显的差异。对一些人来说，他们在白天很早的时候就达到清醒状态的高峰，而睡眠的低谷也在入夜后早早到来。这些都是“晨型人”，大约占总人口数的40%。他们更倾向于在清晨时分醒来，并且很乐意这样做，他们在一天的这个时候会拥有最理想的工作效率。另一些人则是“夜型人”，约占人口总数的30%。他们更喜欢很晚入睡，第二天上午很晚才起，甚至下午才起床。剩下30%的人处于早晚两型之间，稍微倾向于夜型人，", "createTime": 1777263198}, {"bookId": "43697528", "title": "我们为什么要睡觉？", "author": "马修·沃克", "cover": "https://cdn.weread.qq.com/weread/cover/98/YueWen_43697528/s_YueWen_43697528.jpg", "category": "科学技术-科学科普", "chapter": "02 咖啡因、时差和褪黑激素 怎样控制你的睡眠节奏", "markText": "一个成年人的体内生物钟平均持续时间大约是24小时15分钟。它与地球的24小时自转周期相差得不算太多，但也不是任何一个有职业自尊的瑞士钟表匠能够接受的精确计时。", "createTime": 1777262986}, {"bookId": "43697528", "title": "我们为什么要睡觉？", "author": "马修·沃克", "cover": "https://cdn.weread.qq.com/weread/cover/98/YueWen_43697528/s_YueWen_43697528.jpg", "category": "科学技术-科学科普", "chapter": "01 睡吧……", "markText": "要想使我们的大脑和身体健康恢复到每天的最佳状态，我们唯一能做的也是最有效的事，就是睡觉，它是大自然赐予我们的对抗死亡的最佳办法。", "createTime": 1777262132}, {"bookId": "43697528", "title": "我们为什么要睡觉？", "author": "马修·沃克", "cover": "https://cdn.weread.qq.com/weread/cover/98/YueWen_43697528/s_YueWen_43697528.jpg", "category": "科学技术-科学科普", "chapter": "01 睡吧……", "markText": "睡眠还能进一步调节我们的食欲，通过健康的食物选择而不是鲁莽的暴食冲动，来帮助控制体重。充足的睡眠维持着肠道内微生物群落的蓬勃发展，而我们的营养健康正源于此。足够的睡眠还与我们的心血管系统的健康密切相关，不仅能降低血压，同时能让心脏保持良好的状态。", "createTime": 1774072715}, {"bookId": "43697528", "title": "我们为什么要睡觉？", "author": "马修·沃克", "cover": "https://cdn.weread.qq.com/weread/cover/98/YueWen_43697528/s_YueWen_43697528.jpg", "category": "科学技术-科学科普", "chapter": "01 睡吧……", "markText": "睡眠是健康三要素（睡眠、饮食、运动）中最重要的。", "createTime": 1774072705}, {"bookId": "43697528", "title": "我们为什么要睡觉？", "author": "马修·沃克", "cover": "https://cdn.weread.qq.com/weread/cover/98/YueWen_43697528/s_YueWen_43697528.jpg", "category": "科学技术-科学科普", "chapter": "01 睡吧……", "markText": "梦为所有有幸能够做梦的物种（包括人类在内）提供了一套独特的福利，包括能够抚慰痛苦记忆、安抚大脑的神经化学物质浸浴，以及提供一个虚拟现实空间，大脑可以在其中融合过去和现在的知识，激发创造力。", "createTime": 1774072674}, {"bookId": "43697528", "title": "我们为什么要睡觉？", "author": "马修·沃克", "cover": "https://cdn.weread.qq.com/weread/cover/98/YueWen_43697528/s_YueWen_43697528.jpg", "category": "科学技术-科学科普", "chapter": "01 睡吧……", "markText": "睡眠剥夺这根橡皮筋在崩断之前，能够承受的拉力是有限的，然而可悲的是，人类实际上是唯一一种会在没有合理益处的情况下故意剥夺自己睡眠的物种。", "createTime": 1774072491}, {"bookId": "43697528", "title": "我们为什么要睡觉？", "author": "马修·沃克", "cover": "https://cdn.weread.qq.com/weread/cover/98/YueWen_43697528/s_YueWen_43697528.jpg", "category": "科学技术-科学科普", "chapter": "01 睡吧……", "markText": "如果你想要节食，但同时保证不了充足的睡眠，那么节食就是徒劳的，因为你减掉的大部分体重都是来自肌肉，而不是脂肪。", "createTime": 1774072465}, {"bookId": "43697528", "title": "我们为什么要睡觉？", "author": "马修·沃克", "cover": "https://cdn.weread.qq.com/weread/cover/98/YueWen_43697528/s_YueWen_43697528.jpg", "category": "科学技术-科学科普", "chapter": "01 睡吧……", "markText": "每晚的规律睡眠少于6～7个小时会破坏你的免疫系统，罹患癌症的风险将增加一倍以上。", "createTime": 1774072437}, {"bookId": "43697528", "title": "我们为什么要睡觉？", "author": "马修·沃克", "cover": "https://cdn.weread.qq.com/weread/cover/98/YueWen_43697528/s_YueWen_43697528.jpg", "category": "科学技术-科学科普", "chapter": "01 睡吧……", "markText": "你认为自己在过去的一周里睡眠充足吗？你能回想起上一次没有闹钟，睡到自然醒，不需要咖啡因就能保持神清气爽的时候吗？如果这两个问题的答案都是“不”，那么你并不孤单。在所有发达国家中，有三分之二的成年人无法获得通常提倡的8小时夜间睡眠。", "createTime": 1774072430}, {"bookId": "674044", "title": "我与地坛", "author": "史铁生", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/44/674044/s_674044.jpg", "category": "文学-散文杂著", "chapter": "第1章 我与地坛", "markText": "那时她的儿子还太年轻，还来不及为母亲想，他被命运击昏了头，一心以为自己是世上最不幸的一个，不知道儿子的不幸在母亲那儿总是要加倍的。", "createTime": 1743919019}, {"bookId": "674044", "title": "我与地坛", "author": "史铁生", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/44/674044/s_674044.jpg", "category": "文学-散文杂著", "chapter": "第1章 我与地坛", "markText": "母亲生前没给我留下过什么隽永的哲言，或要我恪守的教诲，只是在她去世之后，她艰难的命运、坚忍的意志和毫不张扬的爱，随光阴流转，在我的印象中愈加鲜明深刻。", "createTime": 1743481191}, {"bookId": "674044", "title": "我与地坛", "author": "史铁生", "cover": "https://wfqqreader-1252317822.image.myqcloud.com/cover/44/674044/s_674044.jpg", "category": "文学-散文杂著", "chapter": "第1章 我与地坛", "markText": "莫非她来此世上只是为了替儿子担忧，却不该分享我的一点点快乐？", "createTime": 1743481088}, {"bookId": "758858", "title": "心理暗示力", "author": "埃米尔·库埃", "cover": "https://cdn.weread.qq.com/weread/cover/53/YueWen_758858/s_YueWen_758858.jpg", "category": "心理-心理学应用", "chapter": "让神奇的天赋自由开启（1）", "markText": "心理暗示与自我暗示的真相    No.1 暗示是人生来就拥有的武器。    No.2 心理暗示在与意志力的冲突中总是获胜。    No.3 心理暗示是个咒语，一念天堂，一念地狱。    No.4 暗示的两个关键原理：其一，主导人的是心理暗示和自我暗示，而并非意志；其二，暗示具有局限性，并非无所不能。    No.5 催眠是运用心理暗示的一种方法或技术。", "createTime": 1778041066}, {"bookId": "758858", "title": "心理暗示力", "author": "埃米尔·库埃", "cover": "https://cdn.weread.qq.com/weread/cover/53/YueWen_758858/s_YueWen_758858.jpg", "category": "心理-心理学应用", "chapter": "推荐序 改变了我生活的人", "markText": "我把库埃先生的理论和方法归结为两点：第一个是所有的暗示都是自我暗示，自我暗示的实质就是众所周知的“想象”或者“心理”行为，这种行为遵守着某种特定规律，有着超乎我们想象的力量；第二个是做自我暗示的时候，不需要意志的参与，相反，意志绝对不能参与进来，因为意志代表了太强烈的意愿和功利的欲望。在做自我暗示的时候唯一需要的是想象，想象是了不起的心理力量，比一切其他心理力量都要活跃得多。", "createTime": 1778040925}, {"bookId": "758858", "title": "心理暗示力", "author": "埃米尔·库埃", "cover": "https://cdn.weread.qq.com/weread/cover/53/YueWen_758858/s_YueWen_758858.jpg", "category": "心理-心理学应用", "chapter": "对库埃的赞誉", "markText": "每一天，我生活的每一个方面正在变得越来越好", "createTime": 1778040581}, {"bookId": "758858", "title": "心理暗示力", "author": "埃米尔·库埃", "cover": "https://cdn.weread.qq.com/weread/cover/53/YueWen_758858/s_YueWen_758858.jpg", "category": "心理-心理学应用", "chapter": "对库埃的赞誉", "markText": "成功来源于“积极的思考”“拥有信念比拥有才能更重要”“我能做到”“假设法则”“你怎样评价自己别人就怎样评价你”“越是倒霉的话越容易成为现实”“想最幸福的事就是最幸福的人”——这是我对如何开创幸福、富有、健康的人生而在自己的书中倍加肯定的观点。", "createTime": 1778040531}, {"bookId": "908369", "title": "精准拉伸：疼痛消除和损伤预防的针对性练习", "author": "克里斯蒂安·博格", "cover": "https://cdn.weread.qq.com/weread/cover/97/YueWen_908369/s_YueWen_908369.jpg", "category": "生活百科-体育", "chapter": "前言", "markText": "本书是一种工具，与其他工具一样，应谨慎把握。请通读本书并全面学习书中的图片。锻炼是有效的，前提是必须掌握正确的方法。", "createTime": 1745419197}, {"bookId": "908369", "title": "精准拉伸：疼痛消除和损伤预防的针对性练习", "author": "克里斯蒂安·博格", "cover": "https://cdn.weread.qq.com/weread/cover/97/YueWen_908369/s_YueWen_908369.jpg", "category": "生活百科-体育", "chapter": "前言", "markText": "人分两类：背部疼痛的人和即将背部疼痛的人。", "createTime": 1745419131}, {"bookId": "912824", "title": "爱你就像爱生命", "author": "王小波", "cover": "https://cdn.weread.qq.com/weread/cover/84/yuewen_912824/s_yuewen_9128241776069077.jpg", "category": "文学-经典作品", "chapter": "没有你的生活", "markText": "最近有一些事情实在坏透啦。比方说，报上公然号召大家少谈些主义，要埋头工作，不要关心政治。真他妈的放屁。过去要大家人人都要革命，现在又要大家都不要瞎革命啦，老老实实去干活。只有某些经过特许的人才能革命呢。", "createTime": 1764043920}, {"bookId": "912824", "title": "爱你就像爱生命", "author": "王小波", "cover": "https://cdn.weread.qq.com/weread/cover/84/yuewen_912824/s_yuewen_9128241776069077.jpg", "category": "文学-经典作品", "chapter": "孤独是丑的", "markText": "你真可爱，让人爱得要命。", "createTime": 1764043793}, {"bookId": "912824", "title": "爱你就像爱生命", "author": "王小波", "cover": "https://cdn.weread.qq.com/weread/cover/84/yuewen_912824/s_yuewen_9128241776069077.jpg", "category": "文学-经典作品", "chapter": "美好的时光", "markText": "他妈的，要是这路上的九十分钟省下来和你待在一起多好。", "createTime": 1763081667}, {"bookId": "912824", "title": "爱你就像爱生命", "author": "王小波", "cover": "https://cdn.weread.qq.com/weread/cover/84/yuewen_912824/s_yuewen_9128241776069077.jpg", "category": "文学-经典作品", "chapter": "假如你愿意，你就恋爱吧", "markText": "我也不太容易被人影响，起码不像你想象的那么容易。我们是比较不进油盐的人。你来影响当然不同了，爱情是助渗剂。", "createTime": 1763081530}, {"bookId": "912824", "title": "爱你就像爱生命", "author": "王小波", "cover": "https://cdn.weread.qq.com/weread/cover/84/yuewen_912824/s_yuewen_9128241776069077.jpg", "category": "文学-经典作品", "chapter": "我现在想认真了", "markText": "说实话，爱你爱得要命。你要是讨厌这句话就从这儿撕。你爱不爱另论。", "createTime": 1763081417}, {"bookId": "912824", "title": "爱你就像爱生命", "author": "王小波", "cover": "https://cdn.weread.qq.com/weread/cover/84/yuewen_912824/s_yuewen_9128241776069077.jpg", "category": "文学-经典作品", "chapter": "我现在想认真了", "markText": "后来我养成一种习惯，遇到任何事情先用鼻子闻一下，闻出一丁点儿戏的气味就狂笑起来。", "createTime": 1763081361}, {"bookId": "912824", "title": "爱你就像爱生命", "author": "王小波", "cover": "https://cdn.weread.qq.com/weread/cover/84/yuewen_912824/s_yuewen_9128241776069077.jpg", "category": "文学-经典作品", "chapter": "我现在想认真了", "markText": "我坚信人是从爬行动物进化来的，因为有好多好多的人身上带有爬行动物那种低等、迟钝的特性。他们办起事情来简直要把人气疯。", "createTime": 1763081347}, {"bookId": "912824", "title": "爱你就像爱生命", "author": "王小波", "cover": "https://cdn.weread.qq.com/weread/cover/84/yuewen_912824/s_yuewen_9128241776069077.jpg", "category": "文学-经典作品", "chapter": "爱你就像爱生命", "markText": "我会不爱你吗？不爱你？不会。爱你就像爱生命。算了。不胡扯。", "createTime": 1762752696}, {"bookId": "912824", "title": "爱你就像爱生命", "author": "王小波", "cover": "https://cdn.weread.qq.com/weread/cover/84/yuewen_912824/s_yuewen_9128241776069077.jpg", "category": "文学-经典作品", "chapter": "最初的呼唤", "markText": "中国人真是可怕！有很多很多中国人活在世上什么也不干，只是在周围逡巡，发现了什么就一拥而上。", "createTime": 1762569539}, {"bookId": "912824", "title": "爱你就像爱生命", "author": "王小波", "cover": "https://cdn.weread.qq.com/weread/cover/84/yuewen_912824/s_yuewen_9128241776069077.jpg", "category": "文学-经典作品", "chapter": "最初的呼唤", "markText": "你好哇李银河。你可真有两下子，居然就不回来了。", "createTime": 1762476349}, {"bookId": "912824", "title": "爱你就像爱生命", "author": "王小波", "cover": "https://cdn.weread.qq.com/weread/cover/84/yuewen_912824/s_yuewen_9128241776069077.jpg", "category": "文学-经典作品", "chapter": "最初的呼唤", "markText": "据说小时候我是一个顽劣儿童，既狂暴又怯懦。", "createTime": 1762476242}, {"bookId": "912824", "title": "爱你就像爱生命", "author": "王小波", "cover": "https://cdn.weread.qq.com/weread/cover/84/yuewen_912824/s_yuewen_9128241776069077.jpg", "category": "文学-经典作品", "chapter": "最初的呼唤", "markText": "我整天在想，今天快过去吧，日子过得越快，李银河就越快回来了。你不要觉得这话肉麻，真话不肉麻。祝你愉快。", "createTime": 1762224339}, {"bookId": "912824", "title": "爱你就像爱生命", "author": "王小波", "cover": "https://cdn.weread.qq.com/weread/cover/84/yuewen_912824/s_yuewen_9128241776069077.jpg", "category": "文学-经典作品", "chapter": "最初的呼唤", "markText": "你好哇李银河。今天又写信给你。我一点也不知道你在干什么，所以就不能谈论你的工作。那么怎么办呢？还是来谈论我自己。这太乏味了。我自觉有点厚颜，一点也听不见你的回答，坐在这里唠叨。", "createTime": 1762224218}, {"bookId": "912824", "title": "爱你就像爱生命", "author": "王小波", "cover": "https://cdn.weread.qq.com/weread/cover/84/yuewen_912824/s_yuewen_9128241776069077.jpg", "category": "文学-经典作品", "chapter": "最初的呼唤", "markText": "你好哇，李银河。今天我诌了一首歪诗。我把它献给你。这样的歪诗实在拿不出手送人，我都有点不好意思了。", "createTime": 1762224197}, {"bookId": "912824", "title": "爱你就像爱生命", "author": "王小波", "cover": "https://cdn.weread.qq.com/weread/cover/84/yuewen_912824/s_yuewen_9128241776069077.jpg", "category": "文学-经典作品", "chapter": "最初的呼唤", "markText": "我现在已经养成了一种习惯，就是每三二天就要找你说几句不想对别人说的话。", "createTime": 1762224189}, {"bookId": "912824", "title": "爱你就像爱生命", "author": "王小波", "cover": "https://cdn.weread.qq.com/weread/cover/84/yuewen_912824/s_yuewen_9128241776069077.jpg", "category": "文学-经典作品", "chapter": "代序 爱情十问", "markText": "问：​“你好哇，李银河”这句话一直被广大读者提起，让人重新相信爱情的存在。对您来说，哪句话才是最打动您的呢？答：最打动我的一句是，有次我去南方出差，他写道：你要是回来我就高兴了，马上我就要放个震动北京城的大炮仗。当时我跟他正处于热恋中，觉得这话既热情奔放，又真情流露，觉得他就像一个可爱的大男孩。", "createTime": 1762003052}, {"bookId": "912824", "title": "爱你就像爱生命", "author": "王小波", "cover": "https://cdn.weread.qq.com/weread/cover/84/yuewen_912824/s_yuewen_9128241776069077.jpg", "category": "文学-经典作品", "chapter": "代序 爱情十问", "markText": "问：爱情到底是一个失去自我的过程，还是一个寻找自我的过程？答：我相信，爱情绝对是一个寻找自我的过程。在马斯洛的需求五层次中，人生最高层次的需求就是自我实现，爱情当然是找到了自我，实现了自我，是为自己的灵魂找到了一个伴侣。如果你找到了一个人，但为了和他相处，必须改变自我、压抑自我，或者委屈自我，那肯定不是爱情，不会幸福。", "createTime": 1762002927}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "第5章 致富vs.守富", "markText": "“从长远看结果是积极的，但从短期看过程可能很糟糕”这一点乍看之下不符合直觉，但生活中很多事确实是这样的。每个人在长到20岁时，大脑内突触的数量都会缩减到2岁时的一半，因为低效和冗余的神经元连接被清除了，但很明显，20岁青年比2岁幼儿聪明得多。破坏是前进道路上经常发生的过程，但它也是去芜存菁的有效方式。", "createTime": 1725324007}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "第5章 致富vs.守富", "markText": "3.在对未来保持乐观的同时时刻提防阻碍你走向美好未来的因素的均衡心态至关重要。", "createTime": 1725323858}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "第5章 致富vs.守富", "markText": "很多规划之所以没能实现，并不是因为赌错了方向。它们大部分时候都是没问题的，只不过这种“没问题”建立在许多因素都不能出错的基础上。容错空间——通常也被称为“安全边际”（Margin of Safety）——是金融投资领域里最受低估的一种力量。它有很多种形式：节约的预算、有弹性的思维、宽松的时间安排——所有能让你快乐地接受不同结果的东西。", "createTime": 1725323838}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "第5章 致富vs.守富", "markText": "2.规划很重要，但每项规划中最重要的部分是对意外做好预案。", "createTime": 1725323589}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "第5章 致富vs.守富", "markText": "1.比起巨大的回报，财富的安全更重要。只要财富安全，你就知道你总能得到最大的回报，因为只要你坚持足够长的时间，复利就会创造奇迹。", "createTime": 1725323584}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "第5章 致富vs.守富", "markText": "致富的方式有千万种，市面上告诉你如何致富的书籍也数不胜数。但守富的方式却只有一种：在保持节俭的同时，还需要一些谨小慎微。", "createTime": 1725239982}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "第5章 致富vs.守富", "markText": "成功的投资并不需要你一直做出成功的决定。你只要做到一直不把事情搞砸就够了。", "createTime": 1725239821}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "第4章 复利之谜", "markText": "你不能指责别人把他们的全部精力与资源——无论是为了吸取经验还是进行实践——都投入预期回报最高的领域。至少从直觉角度看，这是最佳致富方式。但是好的投资并不一定意味着长期回报最高，因为高回报的投资往往是一次性的，很难重复。好的投资是可以持续获得不错的收益并能长期重复的投资——这正是复利开始大显身手的地方。", "createTime": 1725239806}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "第4章 复利之谜", "markText": "复利的这种反直觉的特性，导致我们中最聪明的人都忽视了它的强大力量。", "createTime": 1725239778}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "第3章 永不知足", "markText": "4.世界上很多事都不值得冒险，无论潜在收益有多大。", "createTime": 1725237811}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "第3章 永不知足", "markText": "3.你在知足心态下获得的东西已经够多了。", "createTime": 1725237783}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "第3章 永不知足", "markText": "攀比就像一场没有人能打赢的战役，取胜的唯一办法是根本不要加入这场战争——用知足的态度接受一切，即使这意味着自己比周围的人逊色。", "createTime": 1725237749}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "第3章 永不知足", "markText": "2.问题的症结在于攀比心态。", "createTime": 1725237669}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "第3章 永不知足", "markText": "你向前一步，你想追逐的目标就会向前两步。你会感觉自己始终处在落后的位置，而追上目标的唯一办法就是冒更大的险。", "createTime": 1725237659}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "第3章 永不知足", "markText": "1.最难的理财技能是让逐利适可而止。", "createTime": 1725237620}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "第2章 运气与风险", "markText": "不要太关注具体的个人和案例研究，而要看到具有普适性的模式。", "createTime": 1725236945}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "第2章 运气与风险", "markText": "有些人出身于重视教育的家庭，而有些人则出身于轻视教育的家庭。有些人出身于鼓励创业的朝气蓬勃的经济环境中，而有些人则出身于动荡和贫穷的环境中。我希望你能成功，也希望你能通过努力赢得一切。但是，你要知道，不是所有成功都源自努力工作；同样，不是所有贫困都是因为游手好闲。在评价别人和自己时，都要牢记这点。", "createTime": 1725236940}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "第2章 运气与风险", "markText": "如果你想欣赏和赞扬某人，一定要小心。同样，如果你想轻视某人并避免重蹈其覆辙，也一定要三思。", "createTime": 1725236910}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "第2章 运气与风险", "markText": "在评价你的失败时，我很容易从因果关系的角度来构建一个清晰而又简单的故事，因为我不知道你脑中当时在想什么。“糟糕的结果一定是糟糕的决策导致的”——这是我认为合理的原因。但在评价自己时，我就会编织一个圆满的故事来为自己的决策找理由，而将失败归咎于风险。", "createTime": 1725015029}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "第2章 运气与风险", "markText": "《福布斯》杂志的封面上不会刊登那些做了正确决策却因为运气差而失败的投资者的照片，但一定会刊登那些做了尚可甚至欠考虑的商业决策却因为运气好而致富的投资者的照片。这两种人都在抛硬币，却抛出了截然不同的结果。", "createTime": 1725015019}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "第1章 没有人真的对钱失去理智", "markText": "我们中的很多人都不擅长为退休后的生活进行储蓄和投资也没什么好奇怪的。我们并不是对钱不理智，只不过是经验尚浅罢了。", "createTime": 1725014116}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "第1章 没有人真的对钱失去理智", "markText": "个体的不同经历可能导致他们对那些看似没有争议的话题出现完全不同的看法。", "createTime": 1724978637}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "第1章 没有人真的对钱失去理智", "markText": "我们都觉得自己明白这个世界是如何运作的，但其实我们只经历过其中很小的一部分。", "createTime": 1724978291}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "第1章 没有人真的对钱失去理智", "markText": "电子报表可以模拟股市大跌的历史，但是无法模拟一个人在回到家后面对着妻儿，心想着自己是否犯了会毁掉他们生活的错误时的那种焦虑。", "createTime": 1724978287}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "第1章 没有人真的对钱失去理智", "markText": "一个人掌握再多的知识，拥有再开放的心态，都不可能真与恐惧和不确定性的力量抗衡。", "createTime": 1724978217}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "第1章 没有人真的对钱失去理智", "markText": "两个同样聪明的人对经济衰退的发生机制和原因、如何进行投资、哪些问题需要优先考虑、自己能承受多大风险等问题会持有不同的看法。", "createTime": 1724978182}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "第1章 没有人真的对钱失去理智", "markText": "关于金钱，你知道的事是我不知道的，反之亦然。你在生活中的信仰、目标和对未来的预期也和我的不同。这倒不是因为我和你谁更聪明或者谁掌握了更有用的信息，而是因为我们的生活经历不同，而这些经历对不同人而言又具有足够强的说服力。", "createTime": 1724978173}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "序言 地球上最伟大的表演", "markText": "历史从来不会重复，人类却总会重蹈覆辙。", "createTime": 1724977992}, {"bookId": "CB_5SBARrAP67RU6qK6p15Yx8ci", "title": "金钱心理学：财富、人性和幸福的永恒真相", "author": "【美】摩根·豪泽尔", "cover": "https://res.weread.qq.com/wrepub/CB_56q9Iy9JyEMs6i26gc7sq2Gr_parsecover", "category": "未分类", "chapter": "序言 地球上最伟大的表演", "markText": "知道该怎么做并不意味着当你真正去做的时候，你的头脑就能完全根据你的知识来运转。", "createTime": 1724977765}, {"bookId": "CB_DLq0IY0JA2AN6xf6xR6ssEFY", "title": "小狗钱钱(套装全2册)", "author": "[德] 博多·舍费尔>>免费分享微信xueba987", "cover": "https://res.weread.qq.com/wrepub/CB_19x7Dh7CLBZj6iJ6goATgEhM_parsecover", "category": "未分类", "chapter": "前言", "markText": "我必须承认，我起初有些担心，人们在读故事时，不是努力去挖掘故事情节之后隐藏的生活原则，而是试图模仿书中主人公获取成功的举动。成功的故事很少有精彩的翻版，但是故事中包含的道理却可以帮助我们在遭遇困境时找到最佳的出路。同样，当我发现读者开始崇拜作者本人，而没有掌握书中叙述的古老真理时，我也有些不安。个人的经历是很难效仿的，但最基本的真理却完全可以复制。", "createTime": 1762224825}, {"bookId": "CB_DLq0IY0JA2AN6xf6xR6ssEFY", "title": "小狗钱钱(套装全2册)", "author": "[德] 博多·舍费尔>>免费分享微信xueba987", "cover": "https://res.weread.qq.com/wrepub/CB_19x7Dh7CLBZj6iJ6goATgEhM_parsecover", "category": "未分类", "chapter": "童话与理财", "markText": "如果你想富有，请把自己变成一个小孩。因为小孩子的框框最少，他们诚实、快乐、乐于学习。", "createTime": 1762224539}]}</script>
+  <script>
+    const STORAGE_KEY = "weread-highlights-book-filter";
+    const DATA = JSON.parse(document.getElementById("highlights-data").textContent);
+    const allItems = DATA.items || [];
+    const books = DATA.books || [];
+    const main = document.getElementById("main");
+    const countEl = document.getElementById("count");
+    const filterBtn = document.getElementById("btn-filter");
+    const modalOverlay = document.getElementById("modal-overlay");
+    const modalBody = document.getElementById("modal-body");
+
+    let selectedBookIds = null;
+    let draftSelection = new Set();
+    let pool = allItems;
+    let currentIndex = -1;
+    let shuffleQueue = [];
+    let history = [];
+    let historyPos = -1;
+
+    function loadFilter() {
+      const valid = new Set(books.map((b) => b.bookId));
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          selectedBookIds = null;
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed.bookIds) || parsed.bookIds.length === 0) {
+          selectedBookIds = null;
+          return;
+        }
+        const ids = parsed.bookIds.filter((id) => valid.has(id));
+        selectedBookIds = ids.length ? ids : null;
+      } catch {
+        selectedBookIds = null;
+      }
+    }
+
+    function saveFilter() {
+      if (!selectedBookIds || selectedBookIds.length === 0) {
+        localStorage.removeItem(STORAGE_KEY);
+      } else {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ bookIds: selectedBookIds }));
+      }
+    }
+
+    function rebuildPool() {
+      if (!selectedBookIds || selectedBookIds.length === 0) {
+        pool = allItems;
+        return;
+      }
+      const set = new Set(selectedBookIds);
+      pool = allItems.filter((item) => set.has(item.bookId));
+    }
+
+    function updateFilterLabel() {
+      if (!selectedBookIds || selectedBookIds.length === 0) {
+        filterBtn.textContent = "全部书籍";
+        return;
+      }
+      if (selectedBookIds.length === 1) {
+        const book = books.find((b) => b.bookId === selectedBookIds[0]);
+        filterBtn.textContent = book?.title || "已选 1 本";
+        return;
+      }
+      filterBtn.textContent = `已选 ${selectedBookIds.length} 本`;
+    }
+
+    function groupBooksByCategory(list) {
+      const groups = new Map();
+      for (const book of list) {
+        const cat = book.category || "未分类";
+        if (!groups.has(cat)) groups.set(cat, []);
+        groups.get(cat).push(book);
+      }
+      return [...groups.entries()].sort((a, b) => {
+        if (a[0] === "未分类") return 1;
+        if (b[0] === "未分类") return -1;
+        return a[0].localeCompare(b[0], "zh-CN");
+      });
+    }
+
+    function renderModal() {
+      const groups = groupBooksByCategory(books);
+      modalBody.innerHTML = groups.map(([category, list]) => {
+        const options = list.map((book) => {
+          const checked = draftSelection.has(book.bookId) ? "checked" : "";
+          return `
+            <label class="book-option">
+              <input type="checkbox" value="${escapeAttr(book.bookId)}" ${checked} />
+              <span class="book-option-text">
+                <span class="book-option-title">${escapeHtml(book.title)}</span>
+                <span class="book-option-meta">${escapeHtml(book.author || "")}${book.highlightCount ? ` · ${book.highlightCount} 条` : ""}</span>
+              </span>
+            </label>`;
+        }).join("");
+        return `
+          <section class="category-group">
+            <h3 class="category-label">${escapeHtml(category)}</h3>
+            ${options}
+          </section>`;
+      }).join("");
+    }
+
+    function openModal() {
+      if (selectedBookIds && selectedBookIds.length) {
+        draftSelection = new Set(selectedBookIds);
+      } else {
+        draftSelection = new Set(books.map((b) => b.bookId));
+      }
+      renderModal();
+      modalOverlay.hidden = false;
+      modalOverlay.classList.add("open");
+      document.body.style.overflow = "hidden";
+    }
+
+    function closeModal() {
+      modalOverlay.classList.remove("open");
+      modalOverlay.hidden = true;
+      document.body.style.overflow = "";
+    }
+
+    function applyFilter() {
+      const ids = [...draftSelection];
+      selectedBookIds = ids.length === books.length ? null : (ids.length ? ids : null);
+      saveFilter();
+      updateFilterLabel();
+      rebuildPool();
+      resetNavigation();
+      closeModal();
+      if (pool.length === 0) {
+        renderEmptyFilter();
+      } else {
+        showNext();
+      }
+    }
+
+    function resetNavigation() {
+      currentIndex = -1;
+      shuffleQueue = [];
+      history = [];
+      historyPos = -1;
+    }
+
+    function refillShuffle() {
+      shuffleQueue = Array.from({ length: pool.length }, (_, i) => i);
+      for (let i = shuffleQueue.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffleQueue[i], shuffleQueue[j]] = [shuffleQueue[j], shuffleQueue[i]];
+      }
+      if (
+        pool.length > 1 &&
+        currentIndex >= 0 &&
+        shuffleQueue.length > 1 &&
+        shuffleQueue[shuffleQueue.length - 1] === currentIndex
+      ) {
+        const swapAt = Math.floor(Math.random() * (shuffleQueue.length - 1));
+        [shuffleQueue[swapAt], shuffleQueue[shuffleQueue.length - 1]] = [
+          shuffleQueue[shuffleQueue.length - 1],
+          shuffleQueue[swapAt],
+        ];
+      }
+    }
+
+    function pickRandomIndex() {
+      if (pool.length === 0) return -1;
+      if (pool.length === 1) return 0;
+      if (shuffleQueue.length === 0) refillShuffle();
+      return shuffleQueue.pop();
+    }
+
+    function formatDate(ts) {
+      if (!ts) return "";
+      const d = new Date(ts * 1000);
+      return d.toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric" });
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function escapeAttr(s) {
+      return escapeHtml(s).replace(/'/g, "&#39;");
+    }
+
+    function renderEmptyFilter() {
+      main.innerHTML = `
+        <div class="empty">
+          <p>当前筛选范围内没有划线</p>
+          <p style="margin-top:1rem">请点击上方「${escapeHtml(filterBtn.textContent)}」调整书籍选择</p>
+        </div>`;
+      countEl.textContent = "0 条";
+    }
+
+    function render(index) {
+      if (index < 0 || !pool[index]) {
+        if (allItems.length === 0) {
+          main.innerHTML = `
+            <div class="empty">
+              <p>暂无划线数据</p>
+              <p style="margin-top:1rem">先运行 <code>python notes/export_highlights.py</code></p>
+            </div>`;
+        } else {
+          renderEmptyFilter();
+        }
+        countEl.textContent = allItems.length === 0 ? "" : "0 条";
+        return;
+      }
+
+      currentIndex = index;
+      const h = pool[index];
+      const date = formatDate(h.createTime);
+      const chapter = h.chapter
+        ? `<p class="chapter">${escapeHtml(h.chapter)}${date ? " · " + date : ""}</p>`
+        : (date ? `<p class="chapter">${date}</p>` : "");
+
+      main.innerHTML = `
+        <button type="button" class="card fade-in" id="card" aria-label="随机下一条划线">
+          <div class="quote-wrap">
+            <p class="quote">${escapeHtml(h.markText)}</p>
+          </div>
+          <div class="meta">
+            <img class="cover" src="${escapeAttr(h.cover)}" alt="" width="48" height="68" ${h.cover ? "" : "hidden"} onerror="this.hidden=true" />
+            <div class="meta-text">
+              <p class="book-title">${escapeHtml(h.title)}</p>
+              ${h.author ? `<p class="book-author">${escapeHtml(h.author)}</p>` : ""}
+              ${chapter}
+            </div>
+          </div>
+        </button>`;
+
+      document.getElementById("card").addEventListener("click", showRandom);
+      countEl.textContent = `${index + 1} / ${pool.length}`;
+    }
+
+    function navigateTo(index) {
+      if (index < 0 || index >= pool.length) return;
+      history = history.slice(0, historyPos + 1);
+      history.push(index);
+      historyPos = history.length - 1;
+      render(index);
+    }
+
+    function showAtHistory(pos) {
+      if (pos < 0 || pos >= history.length) return;
+      historyPos = pos;
+      render(history[historyPos]);
+    }
+
+    function showSequential(delta) {
+      if (modalOverlay.classList.contains("open")) return;
+      if (currentIndex < 0) return;
+      const next = currentIndex + delta;
+      if (next < 0 || next >= pool.length) return;
+      navigateTo(next);
+    }
+
+    function historyBack() {
+      if (modalOverlay.classList.contains("open")) return;
+      if (historyPos > 0) {
+        showAtHistory(historyPos - 1);
+      } else {
+        showRandom();
+      }
+    }
+
+    function historyForward() {
+      if (modalOverlay.classList.contains("open")) return;
+      if (historyPos < history.length - 1) {
+        showAtHistory(historyPos + 1);
+      } else {
+        showRandom();
+      }
+    }
+
+    function showRandom() {
+      if (modalOverlay.classList.contains("open")) return;
+      const idx = pickRandomIndex();
+      if (idx < 0) return;
+      navigateTo(idx);
+    }
+
+    filterBtn.addEventListener("click", openModal);
+    document.getElementById("modal-close").addEventListener("click", closeModal);
+    document.getElementById("btn-cancel").addEventListener("click", closeModal);
+    document.getElementById("btn-confirm").addEventListener("click", applyFilter);
+
+    modalOverlay.addEventListener("click", (e) => {
+      if (e.target === modalOverlay) closeModal();
+    });
+
+    document.getElementById("btn-select-all").addEventListener("click", () => {
+      draftSelection = new Set(books.map((b) => b.bookId));
+      renderModal();
+    });
+
+    document.getElementById("btn-clear-all").addEventListener("click", () => {
+      draftSelection.clear();
+      renderModal();
+    });
+
+    modalBody.addEventListener("change", (e) => {
+      const input = e.target;
+      if (input.type !== "checkbox") return;
+      if (input.checked) draftSelection.add(input.value);
+      else draftSelection.delete(input.value);
+    });
+
+    document.getElementById("btn-next").addEventListener("click", showRandom);
+
+    document.addEventListener("keydown", (e) => {
+      if (modalOverlay.classList.contains("open")) {
+        if (e.code === "Escape") closeModal();
+        return;
+      }
+      if (e.target.closest(".modal")) return;
+
+      const keyMap = {
+        ArrowLeft: () => showSequential(-1),
+        ArrowRight: () => showSequential(1),
+        ArrowUp: () => historyBack(),
+        ArrowDown: () => historyForward(),
+      };
+      if (keyMap[e.code]) {
+        e.preventDefault();
+        keyMap[e.code]();
+        return;
+      }
+
+      if (e.code === "Space" || e.code === "Enter") {
+        if (e.target.closest("button.action")) return;
+        e.preventDefault();
+        showRandom();
+      }
+    });
+
+    loadFilter();
+    rebuildPool();
+    updateFilterLabel();
+
+    if (allItems.length === 0) {
+      render(-1);
+    } else if (pool.length === 0) {
+      renderEmptyFilter();
+    } else {
+      showRandom();
+    }
+  </script>
+</body>
+</html>
