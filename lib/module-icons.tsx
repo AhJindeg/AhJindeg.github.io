@@ -25,7 +25,7 @@ export function getModuleLucideIcon(segment: string): LucideIcon {
       return Code2;
     case 'snippet-box':
       return Package;
-    case 'ai-engineering':
+    case 'ai-notes':
       return Bot;
     case 'xxx':
       return FileCode2;

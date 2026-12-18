@@ -1,0 +1,28 @@
+---
+title: 先问要不要 Agent，再谈怎么搭
+description: 读 Anthropic《Building Effective Agents》：工作流与 Agent 的区别、常见模式与工具接口
+---
+
+**原文：** Anthropic 工程博客，[Building Effective Agents](https://www.anthropic.com/research/building-effective-agents)（2026-12-18 阅读）。页面开头提示：文中描述的工具生态自 2024 年 12 月以来已有变化，并指向他们当前的做法；所以这是一篇值得读其思路、不能照抄工具清单的文章。
+
+## 它讲了什么
+
+Anthropic 先承认“Agent”没有统一定义，然后给出一组区分：**工作流**是用预先写好的代码路径编排 LLM 和工具；**Agent** 是 LLM 动态决定自己的步骤与工具使用，掌握任务怎样完成。两者都算 agentic systems。[原文：“What are agents?”]
+
+接下来它劝人先别急着上最复杂的结构：先找能用的最简单方案；很多应用用一次带检索和示例的 LLM 调用就够了。只有需要更多灵活性时，才逐步加模式。[原文：“When (and when not) to use agents”“Building blocks, workflows, and agents”]
+
+文章介绍的基础模块是“带检索、工具或记忆的增强 LLM”，再往上组合出几种工作流：提示链、路由、并行化（分段或投票）、协调者-执行者、评估-优化循环。每一种都说明了何时值得用、代价是什么。
+
+到了真正的 Agent 部分，它把重点放在两件事：每一步要从环境拿到“ground truth”，例如工具调用结果或代码执行；并用停止条件（比如最大迭代次数）维持控制。作者还提醒：自主性越高，成本越高、错误越容易累积，需要沙箱和护栏。[原文：“Agents”]
+
+最后的原则是简洁的设计、透明的规划步骤，以及对工具文档和测试的认真程度。附录里说，做 SWE-bench 的 Agent 时，他们花在优化工具上的时间比优化整体提示还多；例如把文件路径一律改成绝对路径之后，模型不再在这类工具调用上犯错。[原文：“Summary”“Appendix 2: Prompt engineering your tools”]
+
+## 能带走什么
+
+**先判断任务需不需要动态决策。** 如果步骤固定，用工作流或一次调用更可控。用 coding agent 时也一样：适合交给它的，往往是需要读代码、改代码、看测试结果再决定下一步的任务，而不是确定性很高的单步操作。
+
+**可验证的反馈是好任务的核心。** 原文谈到 coding agents 的价值：代码结果能用自动测试验证，Agent 用测试结果迭代；但自动化测试通过不等于满足所有系统需求，人的审查仍不可缺。[原文：“Appendix 1: Agents in practice”]
+
+## 存疑与边界
+
+这是 Anthropic 基于其客户与自家产品经验写的工程博客，不是对照实验，很多判断属于经验法则。文章自己说这些模式不是规定性的、只是常见做法；页面也提示工具生态已经变化。可以收下它的概念框架与“先简单”的提醒，但把具体框架、模型与产品建议当作要看日期的内容。[原文：“Combining and customizing these patterns”及页首提示]

@@ -1,0 +1,44 @@
+---
+title: MCP
+description: 用开放协议把外部工具、资源与数据源统一接入 AI 应用
+---
+
+**一句话定义：** MCP（Model Context Protocol）是一个基于 JSON-RPC 的开放协议：AI 应用作为 host 创建 client，每个 client 与一个外部 server 对应，server 通过标准原语向应用/模型暴露工具（tools）、资源（resources）和提示（prompts）。[1][2]
+
+## 为什么重要
+
+没有统一协议时，每个 AI 应用要接一个外部系统，都得为它单独写适配。MCP 借鉴 Language Server Protocol 的思路，把“怎样把外部上下文与工具接进 AI 应用”标准化。[1] OpenAI 的 Agents SDK 文档把它概括为“标准化应用怎样向语言模型暴露工具与上下文”；微软也把它描述为连接 AI 应用与外部系统的开放协议。[4][5]
+
+架构上，host 是应用本体，负责创建和管理多个 client、控制权限与用户同意；每个 client 只连一个 server；server 可以是本地进程或远端服务，暴露自己负责的能力。[1][2] 规范还明确：server 只应拿到必要的上下文，不应看到完整对话或其他 server；完整历史留在 host，跨 server 的交互由 host 控制。[2] 这能帮你判断“装了这个 server，它到底能看到什么、能做什么”。
+
+安全上，MCP 的 tools 是 model-controlled：模型可以发现并主动调用。规范建议始终有能拒绝调用的人在环内，应用应显示暴露了哪些工具、调用时给出可见提示，对操作要求用户确认。[3] 工具描述与注解在来自不可信 server 时应当作不可信。[1] 所以“连上了 MCP server”不是“把权限全交出去”。
+
+## 最小例子
+
+一个 IDE 或聊天应用作为 host 启动，连接一个提供文件检索的本地 MCP server：
+
+1. host 为这个 server 创建一个 client。支持 tools 的 server 会声明 `tools` 能力；按 2026-07-28 规范，客户端可以在发起其他请求前用 `server/discover` 做能力发现，每个请求也自带版本与客户端能力。[2][3]
+2. server 提供工具列表：每个工具有 `name` 与 `inputSchema`，`description`、`title`、注解等为可选，例如一个按内容搜索工作区文件的工具。[3]
+3. 模型需要找代码时，生成对 `search_files` 的调用请求；host 按权限规则决定是否批准，client 用 `tools/call` 把请求发给对应的 server。[2][3]
+4. server 执行搜索，把结果返回给应用，应用再把工具结果交回模型。[2][3]
+
+MCP 并没有让模型跳过“工具调用”；它标准化的是应用与外部系统之间的连接、工具发现与描述、调用（`tools/call`）和结果回传；模型生成调用请求这一步仍由工具调用机制承担。[3][4][5]
+
+## 常见误解与边界
+
+- **“MCP 是一个模型、框架或 Python 库。”** 不是。MCP 是开放协议，由规范定义 host、client、server 的职责、消息和原语。[1][2]
+- **“有了 MCP 就不用工具调用。”** 不是替代关系。模型仍要能生成工具调用；MCP 是应用侧的集成协议。微软 Agent Framework 文档明确说，本地 MCP 工具从模型提供方的视角看仍属于 function tools。[5]
+- **“MCP server 能看到整个对话，而且默认可信。”** 规范的设计原则要求 server 只拿必要上下文、看不到完整对话；应用应在调用工具前取得用户同意；客户端必须把工具注解视为不可信（除非来自可信 server），规范也提醒工具行为描述同样应按不可信处理。[1][2][3]
+- **“照旧教程装就行。”** 规范是带版本号的。本页依据 2026-12-18 时仓库 main 上的 `2026-07-28` 规范写成；该版把请求定义为无状态、每次携带版本与能力，且 sampling 与 roots 已标记为弃用。[2] 读旧教程时先确认它对应的协议版本。
+
+实践里，连接外部 server 之前先问：它暴露哪些工具、需要什么凭据、会接触哪些数据、哪些调用要你批准。任务边界写法见 [给 coding agent 交代任务的最小模板](/docs/ai-notes/practice/task-brief/)。前置概念：[工具调用](/docs/ai-notes/03-act/tool-calling/)。
+
+## 来源与定位
+
+1. Model Context Protocol Specification 2026-07-28（固定到提交 `22b2c1a`），[Specification / index.mdx](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/22b2c1a040990fbc07743a758002a72a278d3c33/docs/specification/2026-07-28/index.mdx)：L7–L12（开放协议，连接 LLM 应用与外部数据源、工具）；L29–L46（JSON-RPC、host/client/server、借鉴 LSP）；L58–L66（Resources、Prompts、Tools 等）；L100–L119（用户同意、工具安全、注解不可全信）。
+2. 同一规范的 [Architecture / index.mdx](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/22b2c1a040990fbc07743a758002a72a278d3c33/docs/specification/2026-07-28/architecture/index.mdx)：L7–L12（host-client-server、无状态、JSON-RPC）；L49–L83（host、client、server 的职责）；L102–L108（server 不应读取完整对话）；L117–L130（能力协商、client 在每个请求带能力、server 在 `server/discover` 响应中声明能力）。
+3. 同一规范的 [Server / Tools / index.mdx](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/22b2c1a040990fbc07743a758002a72a278d3c33/docs/specification/2026-07-28/server/tools.mdx)：L7–L10（server 暴露可被语言模型调用的工具与 schema）；L23–L41（model-controlled、human in the loop、调用提示）；L45–L74（`tools` 能力、`tools/list`、稳定顺序）；L135–L145（`tools/call` 调用）；L289–L312（Tool 字段：`name`、`inputSchema` 必填，`description` 等可选；客户端必须把工具注解视为不可信，除非来自可信 server）。
+4. OpenAI Agents SDK 文档, [Model context protocol (MCP)](https://openai.github.io/openai-agents-python/mcp/)（2026-12-18 查看）：开头引用 MCP 的定义；“Trust MCP servers before connecting”安全提示；多种传输方式与审批流程。
+5. Microsoft Learn, [Model Context Protocol (MCP) on Windows overview](https://learn.microsoft.com/en-us/windows/ai/mcp/overview)（2026-06-04 更新）：开头对 MCP 与开放协议标准的说明。另见 [Agent Framework Tools Overview](https://learn.microsoft.com/en-us/agent-framework/agents/tools/)（2026-10-22 更新）的 Tool Types 与提供方说明：本地 MCP 工具从提供方视角看是 function tools。
+
+**入选记录：** 权威来源：MCP 官方规范（2026-07-28）、OpenAI Agents SDK 官方文档、Microsoft Learn，相互独立；重要性：解释“为什么同一个 MCP server 能接入不同 AI 应用”和“连接外部工具时权限边界在哪”的规范基础；在微软与 OpenAI 的官方文档中都被作为工具接入的一种正式方式，具有跨厂商采用证据。规范版本与日期须随更新复核。

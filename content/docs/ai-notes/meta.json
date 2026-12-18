@@ -1,0 +1,15 @@
+{
+  "title": "AI 笔记",
+  "description": "模型与 Agent 概念、使用实践、帖子学习、软件与 Skill 的个人笔记。",
+  "root": true,
+  "pages": [
+    "index",
+    "01-input",
+    "02-compute",
+    "03-act",
+    "04-connect",
+    "practice",
+    "reading",
+    "toolbox"
+  ]
+}

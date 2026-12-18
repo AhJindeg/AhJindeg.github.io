@@ -1,0 +1,35 @@
+---
+title: tiktoken
+description: OpenAI 开源的 BPE 分词器，可离线查看文本被切成哪些 token
+---
+
+**是什么：** tiktoken 是 OpenAI 开源的快速 BPE 分词器，供 OpenAI 的模型使用。[1]
+
+## 解决什么问题
+
+想估一段文本会消耗多少 token、看它到底被切成哪几块时，可以在本地用 tiktoken 编码一次。官方 README 的最小用法是：
+
+```python
+import tiktoken
+
+enc = tiktoken.get_encoding("o200k_base")
+assert enc.decode(enc.encode("hello world")) == "hello world"
+
+enc = tiktoken.encoding_for_model("gpt-4o")
+```
+
+README 同时把 `o200k_base` 与按模型名取 encoding 的写法放在示例里；具体模型对应哪个 encoding，以库和模型文档的当前版本为准。[1]
+
+## 边界与代价
+
+- 它是给 **OpenAI 模型** 用的分词器，不能拿去算其他厂商模型的 token；各家 tokenizer 和词表不同。[1][2]
+- 编码结果帮你估算与检查切分，不等于账单；工具定义会注入提示并占用 token，服务端实际用量以对应 API 的 usage 为准。[2][3]
+- 安装与依赖：README 给出 `pip install tiktoken`；它是 Python 包。本页只核对 README，没有在本机做性能测试。[1]
+
+相关概念：[Token（词元）](/docs/ai-notes/01-input/token/)。
+
+## 来源与定位
+
+1. OpenAI, [tiktoken README](https://github.com/openai/tiktoken/blob/main/README.md)（2026-12-18 查看）：开头对 BPE tokeniser 与 OpenAI 模型的说明；示例代码与安装命令。
+2. DeepSeek API Docs, [Token & Token Usage](https://api-docs.deepseek.com/quick_start/token_usage/)（2026-12-18 查看）：不同模型的切分方式不同，实际 token 数以模型返回的 usage 为准。
+3. Microsoft Learn, [LLM Fundamentals](https://learn.microsoft.com/en-us/agent-framework/journey/llm-fundamentals)（2026-08-25 更新）：“Why this matters”：工具描述属于提示的一部分，工具越多，留给对话历史与回答的 token 越少。

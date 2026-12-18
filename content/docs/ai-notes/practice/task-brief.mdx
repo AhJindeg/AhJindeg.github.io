@@ -1,0 +1,52 @@
+---
+title: 给 coding agent 交代任务的最小模板
+description: 把目标、边界与验收说清楚，让 Agent 的循环有可判断的终点
+---
+
+给 coding agent 交代任务，不是把提示词写得更长，而是让它知道**要做什么、哪些事不能自作主张、怎样算做完**。下面是一份可以直接复制改写的最小模板。
+
+## 可直接复制的模板
+
+```text
+目标：<要解决的具体问题，以及为什么>
+
+已知情况：
+- <相关文件/现象/报错摘要。长日志只贴关键段和路径>
+- <已经试过但没用的方法>
+
+边界：
+- 可以改：<目录/文件>
+- 不要动：<目录/文件/行为>
+- 先问我再做：<装依赖、删数据、改远端、提交/推送等>
+
+完成标准（按这个检查）：
+- <可运行的命令与期望结果，例如某测试命令应全部通过>
+- <无法自动检查时，给可核对的观察，比如某命令的返回内容或页面状态>
+- 没解决就如实说卡在哪，不要把没跑过的验证写成已通过
+
+交付：
+- 说明改了什么、跑了哪些验证、结果如何、还剩什么不确定
+```
+
+## 为什么是这几栏
+
+**目标与完成标准。** OpenAI 的指南把 Agent 定义为能使用 LLM 管理任务执行、判断工作是否完成、必要时纠错的系统；它的运行是一个循环，退出条件包括交出结果、出错或达到最大轮数。[1] 你写清“怎样算完成”，模型才有可判断的终点；你给可运行的验证命令，循环才能拿到真实的反馈。[1][2]
+
+**已知情况与边界。** 微软的 Agent 入门文档把 Instructions 描述为定义角色、约束与输出格式的那一层，把 Tools 描述为执行动作的能力。[3] 把“可以改什么、哪些动作要问”写成边界，是因为模型的工具调用只是生成请求，真正产生副作用的是外部程序；官方安全建议包括产生副作用前校验、最小权限、对敏感操作要求用户确认。[4] 这也是对 ReAct 那种“推理、行动、看结果、再调整”的循环最实用的护栏。[2]
+
+**长材料只留关键段。** 上下文窗口是所有输入、工具结果和输出的共同预算；[5] 而 Lost in the Middle 的实验发现，相关信息放在长上下文中间时更容易被漏用，不能假设放在中间和放在开头等价。[6] 所以模板要求你贴报错摘要与路径，而不是把几万行日志整段倒进去；必须遵守的边界和验收也别只埋在长材料中间。
+
+**不要只贴模板。** 模板只是提醒你把信息说全。真正动手前，模型还是要去读仓库里实际存在的文件、跑命令确认环境；模板不能替代代码与运行结果。[1][2]
+
+## 用在哪里
+
+这个概念背后的机制见 [上下文窗口](/docs/ai-notes/01-input/context-window/)、[工具调用](/docs/ai-notes/03-act/tool-calling/)、[Agent 循环](/docs/ai-notes/03-act/agent-loop/)。本页是做法，不是新的概念来源；模板由我整理，下面的来源支撑其中的原则。
+
+## 来源与定位
+
+1. OpenAI (2025), [A Practical Guide to Building Agents](https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf)：p. 4（Agent 用 LLM 管理任务、能判断完成与纠错）；p. 7（Instructions 是指引与护栏）；p. 13–15（单 Agent 以循环运行到退出条件）；p. 24–25（护栏是部署关键组件）。
+2. Yao et al. (2023), [ReAct: Synergizing Reasoning and Acting in Language Models](https://arxiv.org/abs/2210.03629)，ICLR 2023：摘要（p. 1）与第 2 节（p. 3）：推理与动作交替，外部反馈进入下一轮。
+3. Microsoft Learn, [From LLMs to Agents](https://learn.microsoft.com/en-us/agent-framework/journey/from-llms-to-agents)（2026-08-25 更新）：“What an agent adds”表中 Instructions 与 Tools 的说明。
+4. Microsoft Learn, [Tools Overview](https://learn.microsoft.com/en-us/agent-framework/agents/tools/)（2026-10-22 更新）：开头 Warning（校验、授权、审批、最小权限）；另见 [How to use function calling with Microsoft Foundry Models](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/function-calling)（2026-08-25 更新）：“Using function calling responsibly”（用户确认动作）。
+5. Microsoft Learn, [LLM Fundamentals](https://learn.microsoft.com/en-us/agent-framework/journey/llm-fundamentals)（2026-08-25 更新）：“How inference works”（上下文窗口包括提示、历史、注入上下文与输出）。
+6. Liu et al. (2023), [Lost in the Middle: How Language Models Use Long Contexts](https://arxiv.org/abs/2307.03172), TACL：摘要（p. 1）及第 2.3 节、Figure 5（p. 5）。

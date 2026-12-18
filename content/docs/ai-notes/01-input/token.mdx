@@ -1,0 +1,35 @@
+---
+title: Token（词元）
+description: 模型读写文本的基本单位，也是上下文预算与计费的计量单位
+---
+
+**一句话定义：** Token（词元）是模型处理文本时使用的基本单位：tokenizer 先把文本切成 token，再给每个 token 分配词表里的编号；模型处理的是一串编号，不是原始的文字和文件。[1][2][3]
+
+## 为什么重要
+
+Token 是理解上下文与成本的第一层。上下文窗口按 token 计量，不按字数或单词数计量；模型按输入和输出 token 计费；提示越长，占的 token 越多，留给回答的空间越少。[2][3]
+
+不同模型用的 tokenizer 不同，同一段中文或英文切出来的 token 数也可能不同。DeepSeek 文档给出的是粗略换算：1 个英文字符约 0.3 个 token，1 个汉字约 0.6 个 token；它同时说明不同模型的切分方式不同，实际用量以接口返回的 usage 为准。[3] 所以看别人的估算公式，只能当量级参考。
+
+## 最小例子
+
+微软文档用同一句 “I heard a dog bark loudly at a cat” 演示切分方式会改变数量：按词切是 9 个 token；按字符切是 34 个（含空格）；GPT 这类模型用的是 BPE 子词切分，数量又是另一套。[1]
+
+这也解释了日常现象：中文等文本的 token 密度要用具体模型估，不能按字数照搬；输出的 token 是一个一个生成的，所以回答越长，生成的轮次越多。[1][2][3]
+
+## 常见误解与边界
+
+- **“一个单词或一个汉字就是一个 token。”** 不是。Token 可以是完整单词、词的一部分、单个字符或标点，空格可能并入后一个 token（如 `" is"`），切分并不与单词边界对齐。[1][2]
+- **“所有模型上的 token 数都一样。”** 不同模型有不同词表和 tokenizer。`tiktoken` 的内置编码对应 OpenAI 模型，不能把 OpenAI 的编码结果直接当作别家模型的 token 数。[3][4]
+- **“token 是固定的意义单位。”** 它是模型词表里的切分单位，不是语义单位；不同模型的词表与编号不同，同一段文本的切分数也可能不同。[1][2][3][4]
+
+实践里要估算成本或判断一段材料会不会挤爆窗口，先看具体模型文档，再用该模型提供的 tokenizer 或实际 usage 校准。相关：[上下文窗口](/docs/ai-notes/01-input/context-window/)、[让提示缓存更容易命中](/docs/ai-notes/practice/stable-prefix/)。
+
+## 来源与定位
+
+1. Microsoft Learn, [Understand tokens](https://learn.microsoft.com/en-us/dotnet/ai/conceptual/understanding-tokens)（2026-03-13 更新）：“Understand tokens”“Common tokenization methods”“How LLMs use tokens”“Token limits”。
+2. Microsoft Learn, [LLM Fundamentals](https://learn.microsoft.com/en-us/agent-framework/journey/llm-fundamentals)（2026-08-25 更新）：“Tokens: the building blocks”“How inference works”。
+3. DeepSeek API Docs, [Token & Token Usage](https://api-docs.deepseek.com/quick_start/token_usage/)（2026-12-18 查看）：开头对 token、计费单位与中英文换算比例的说明。
+4. OpenAI, [tiktoken README](https://github.com/openai/tiktoken/blob/main/README.md)（2026-12-18 查看）：首段说明这是用于 OpenAI 模型的 BPE tokeniser。
+
+**入选记录：** 权威来源：Microsoft Learn、DeepSeek 官方 API 文档、OpenAI 官方仓库 `tiktoken`（三条相互独立，均为正式来源）。重要性：上下文窗口、提示缓存、用量估算的直接前置；不掌握它就无法解释“为什么字数相近、费用和截断却不同”以及 token 预算的分配。

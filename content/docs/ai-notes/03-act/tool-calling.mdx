@@ -1,0 +1,44 @@
+---
+title: 工具调用
+description: 模型输出工具名与参数，真正执行的是外部程序，执行结果再回传给模型
+---
+
+**一句话定义：** 工具调用（tool calling，也常叫 function calling）是模型按约定 schema 输出要调用的工具名和参数；模型只生成这个调用请求，真正的执行由你的应用程序（或 Agent 框架、托管运行时）完成，结果再送回去给模型。[1][2][3][4]
+
+## 为什么重要
+
+LLM 只会生成 token：它不能自己发邮件、查数据库、跑命令或打开文件。[3] 工具补上了“行动”这一半。OpenAI 的指南把工具分成三类用途：取回数据与上下文、执行动作，以及把另一个 Agent 当成工具调用。[5]
+
+理解“模型只提议，外部才执行”也是一条安全边界。模型生成的工具名和参数可能出错：调错工具、参数不合 schema、JSON 不合法，甚至被不可信的工具结果诱导。所以应用程序要在产生副作用前校验并授权，高风险操作使用审批与最小权限。[1][2][3][4]
+
+工具本身也吃上下文预算：工具定义会被注入提示，描述、参数说明都会占 token；工具越多，留给对话历史和回答的 token 越少。[1][3]
+
+## 最小例子
+
+一个查天气的工具调用大致经过四步，来自 DeepSeek 文档的示例流程：[2]
+
+1. 你在请求里提供工具定义：名字 `get_weather`、参数 `location` 与工具描述（`description`）。
+2. 用户问“杭州天气怎么样”。模型返回一条工具调用：`get_weather({"location": "Hangzhou"})`，它没有去查天气。
+3. 你的应用程序执行 `get_weather`（示例直接回填 24℃；真实接入时再调用天气 API），把结果作为带对应 `tool_call_id` 的工具消息追加回对话。
+4. 再请求模型。模型看到工具结果，组织成自然语言回答。微软文档展示的 Chat Completions 示例使用 `tool_calls` 数组与 `role: "tool"` 消息，格式随 API 变。[1]
+
+如果第 3 步没有人执行，模型就只是一个说要调用的文本生成器，天气不会被查到。
+
+## 常见误解与边界
+
+- **“模型自己执行了工具。”** 没有。DeepSeek 文档明确写道“模型本身不执行具体函数”；微软的 LLM 入门文档也把“LLM 从不执行任何东西，只生成请求”称为关键安全边界。[2][3] 执行者可以是你的代码、框架或托管的运行时，但不是语言模型在直接操作。[4]
+- **“模型生成的调用一定合法。”** 微软文档提醒 JSON 响应不总是有效，模型也可能生成不符合 schema 的参数、调用未提供的函数，需要额外的解析与错误处理。[1][3]
+- **“工具越多，Agent 越强。”** 工具定义会占 token，模型还要在更多选项里选。[1][3] 先把少量、用途清楚、经过测试的工具定义好，比一股脑塞几十个更可控。
+- **“工具调用就是 MCP。”** 不是。工具调用是模型提出调用、应用执行并回传的机制；MCP 是应用怎样用统一协议向模型/宿主暴露外部工具与上下文的协议层。两者是上下游关系，详见 [MCP](/docs/ai-notes/04-connect/mcp/)。
+
+实践中，把允许使用的工具、需要先问你的动作写进任务边界：见 [给 coding agent 交代任务的最小模板](/docs/ai-notes/practice/task-brief/)。相关：[Agent 循环](/docs/ai-notes/03-act/agent-loop/)。
+
+## 来源与定位
+
+1. Microsoft Learn, [How to use function calling with Microsoft Foundry Models](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/function-calling)（2026-08-25 更新）：开头定义与三步流程；“Prompt engineering with functions”（函数定义注入 system message 并消耗 token）；“Important”关于 JSON 可能无效；“Using function calling responsibly”（校验、最小权限、用户确认）。
+2. DeepSeek API Docs, [Tool Calls](https://api-docs.deepseek.com/guides/tool_calls/)（2026-12-18 查看）：“Non-thinking Mode”示例后的执行流程（1–4 步）与 Note：“模型本身不执行具体函数”。
+3. Microsoft Learn, [LLM Fundamentals](https://learn.microsoft.com/en-us/agent-framework/journey/llm-fundamentals)（2026-08-25 更新）：“What LLMs struggle with”（无法自行行动）；“How LLMs learn to use tools”与“Why this matters”（只生成调用请求、应用执行并回传、工具描述占上下文、模型会出错）。
+4. Microsoft Learn, [Tools Overview](https://learn.microsoft.com/en-us/agent-framework/agents/tools/)（2026-10-22 更新）：开头 Warning（调用与参数由模型生成，副作用前要校验授权，高风险工具要审批与最小权限）；“Tool Types”与提供方说明（Hosted MCP Tools 等托管工具由提供方运行时执行）。
+5. OpenAI (2025), [A Practical Guide to Building Agents](https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf), p. 4（Agent 用工具获取上下文与采取行动）、p. 9（数据、动作、编排三类工具）。
+
+**入选记录：** 权威来源：Microsoft Learn、DeepSeek 官方 API 文档、OpenAI 官方指南；重要性：Agent 循环与 MCP 的必需前置；直接解释“模型说它跑了测试但其实没有”“工具结果污染后续决策”“工具描述为什么也占窗口”等具体失败与成本。OpenAlex 旁证未计入门槛。
