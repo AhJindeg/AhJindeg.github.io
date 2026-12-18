@@ -9,530 +9,613 @@
 内容不追求全面，只求看了之后真的能用上。
 
 
-# Introduction
+# 开始
 
 
 
-AI Engineering 不是“能调通一次”，而是把 AI 能力做成可持续交付的系统工程。\
-核心目标有三个：
+这里记我学 AI、用 Agent 时真正想留下来的东西：概念、用法、读过的东西、好用的工具。不求全，只求下次遇到问题时找得到、用得上。
 
-* 能力可复现：同类输入在不同时间和环境下保持稳定质量；
-* 成本可控制：精度、延迟、预算三者可量化权衡；
-* 风险可治理：上线前能发现回归，上线后能快速定位问题。
+## 按一次任务的链路读概念
 
-本模块按完整交付链路拆成四个方向：
+七个概念沿着一次请求的路径排开：
 
-* Foundations：理解模型边界、上下文约束、检索与表示学习的底层机制；
-* Agent Workflows：把复杂任务拆成可执行、可交接、可回滚的流程；
-* Capability Library：将经验沉淀成模板、模式与可复用能力资产；
-* Evaluation & Reliability：用评测与门禁防止“看起来更好、实际变差”。
+1. **[① 读入上下文](/docs/ai-notes/01-input/)**：模型看到的是一串 token，不是原始的文字和文件。先看 [Token（词元）](/docs/ai-notes/01-input/token/) 和 [上下文窗口](/docs/ai-notes/01-input/context-window/)。
+2. **[② 模型处理](/docs/ai-notes/02-compute/)**：同一段上下文里，信息怎样相互加权（[自注意力](/docs/ai-notes/02-compute/self-attention/)），重复的前缀怎样少算一遍（[提示缓存](/docs/ai-notes/02-compute/prompt-caching/)）。
+3. **[③ 采取行动](/docs/ai-notes/03-act/)**：模型只提出调用，真正执行的是外部程序（[工具调用](/docs/ai-notes/03-act/tool-calling/)）；拿到结果后它再决定下一步（[Agent 循环](/docs/ai-notes/03-act/agent-loop/)）。
+4. **[④ 连接外部](/docs/ai-notes/04-connect/)**：工具一多，就用 [MCP](/docs/ai-notes/04-connect/mcp/) 这类开放协议把外部系统接进来。
 
-## 一个常见误区
+## 其他几栏
 
-很多团队把 Prompt 当成唯一优化点，结果每次改动都靠“感觉更好”。\
-更稳健的方式是：先约束输入边界和数据质量，再优化 Prompt，最后用评测验证收益。
+* **[实践](/docs/ai-notes/practice/)**：可以直接照着做、照着改的做法。
+* **[帖子学习](/docs/ai-notes/reading/)**：读过的文章和帖子，只记真正留下来的东西。
+* **[工具箱](/docs/ai-notes/toolbox/)**：用过或准备用的软件、开发 Skill，先记已确认的条目。
 
+## 这里收什么
 
-# Context Handoff 规范
+一个概念要进这一栏，至少要有两条相互独立的权威来源，其中一条是一手来源；还要能说清它为什么重要：是谁的前置，或者能解释哪类具体失败、成本与取舍。每条来源都写到章节、页码或本仓库审计时可回查的定位。达不到门槛的放回候选台账，不硬写成文章。
 
+概念页按同一套顺序写：一句话定义、为什么重要、最小例子、常见误解与边界、来源与定位。每页都至少连到一个实践场景。
 
 
-## 1) 为什么交接是工程能力
+# ② 模型处理
 
-在多代理、多阶段协作中，交接质量直接决定后续效率。\
-低质量交接会导致三件事：重复排查、错误延续、决策断层。
 
-## 2) 交接最小信息集（必须包含）
 
-* 当前目标与阶段结论（结论要可执行）；
-* 已验证事实与未验证假设（明确置信度）；
-* 已修改文件、影响范围与潜在副作用；
-* 失败尝试与失败原因（防止重复踩坑）；
-* 下一步建议与风险提示（含优先级）。
+同一段上下文进到模型里，会经过两类值得先弄懂的处理：序列里的位置靠自注意力相互加权；反复出现的输入前缀可以靠提示缓存少算一遍。
 
-## 3) 交接格式建议
+* [自注意力](/docs/ai-notes/02-compute/self-attention/)：每个位置怎样参考序列里的其他位置，以及为什么长序列的计算量涨得快。
+* [提示缓存](/docs/ai-notes/02-compute/prompt-caching/)：怎样复用重复前缀的计算结果，降低延迟与成本；它不会替你生成答案。
 
-推荐固定模板，减少信息遗漏：
 
-1. 背景：当前处于哪一阶段；
-2. 结果：本阶段产出与验证结果；
-3. 证据：关键命令输出、文件变更、关键日志；
-4. 风险：潜在回归点与注意事项；
-5. Next Action：下一执行者可直接开始的动作。
+# 提示缓存
 
-## 4) 质量评估维度
 
-* 完整性：必要字段是否齐全；
-* 可执行性：下一位是否能直接开始；
-* 可追溯性：结论是否能回到证据；
-* 经济性：信息不过载，重点明确。
 
-## 5) 常见反模式
+**一句话定义：** 提示缓存（prompt caching）把请求中重复出现的输入前缀所对应的计算结果临时存起来；后续请求若以相同前缀开头，服务方可复用这部分结果，避免重复处理，从而降低延迟与成本。\[1]\[2]
 
-* 只有“改完了”没有验证依据；
-* 只有“现象”没有“约束条件”；
-* 省略失败路径，导致团队重复走弯路。
+开放研究里的 Prompt Cache 探索了更一般的形式：用 schema 定义可复用的文本片段，预计算并复用它们的注意力状态，以降低首 token 延迟。\[3]
 
+## 为什么重要
 
-# Introduction
+很多长提示只有末尾在变：固定的系统指令、工具定义、参考文档、多轮对话的历史都在前面重复。商业服务因此提供前缀缓存；开放研究里的 Prompt Cache 则通过复用共同文本片段的注意力状态来减少首 token 延迟。\[1]\[2]\[3]
 
+提示缓存只影响处理这段输入的耗时和费用，不会改变模型回复的内容；微软文档明确说除了降低延迟与成本外，它对输出内容没有影响。\[1] 所以它是省钱省等待的优化，不是让模型“记得更多”或“答得更对”的功能。
 
+## 最小例子
 
-这一部分关注“怎么做得稳”，即把 AI 任务从“对话行为”升级为“工程流程”。\
-核心不是让 Agent 更聪明，而是让流程更可控。
+DeepSeek 文档的多轮例子：第一次请求的消息是“系统提示 + 用户问题”；第二次请求在原消息后追加了模型回答和新的用户问题。前面那段相同的系统提示与历史完全匹配上一次的前缀，于是命中缓存。\[2]
 
-## 三个关键问题
+反过来，如果第一次是 `A + B`，第二次是 `A + C`，前两次的前缀单元没完全匹配，第二次起初不能按 `A + B` 命中；系统检测到两次共享公共前缀 `A` 后把它存成缓存前缀，下一次 `A + D` 才可能命中 `A`。\[2] 规则因厂商而异：例如微软 Azure OpenAI 文档在 2026-11-06 时写的是，至少 1,024 个 token 且前 1,024 个 token 相同才够命中，前 1,024 个里一个字符不同就会 miss。\[1] 这些具体门槛只代表该文档当时支持的模型与部署，不是所有厂商的通用规则。
 
-* 怎么拆：复杂需求如何拆成可并行、可验证、可回滚的单元；
-* 怎么接：上下游如何交接信息，避免重复探索与上下文丢失；
-* 怎么收：如何定义完成标准、异常处理与回滚路径。
+## 常见误解与边界
 
-## 推荐流程骨架
+* **“命中缓存就是模型记住了答案、跳过生成。”** 不是。DeepSeek 文档说明硬盘缓存只匹配输入的前缀部分，输出仍然通过计算生成，并受 temperature 等参数影响而带随机性；微软也说不改变输出内容。\[1]\[2] 缓存的只是输入处理的计算。
+* **“只要以前发过，差不多就能命中。”** 关键在于前缀是否从头开始相同。改前面的系统提示、工具列表，或中间插入内容，都可能破坏匹配；把可变内容放在末尾、追加对话历史，才有利于命中。\[1]\[2]
+* **“缓存一定命中，永久有效，而且一定免费。”** DeepSeek 的缓存是 best-effort，不保证 100% 命中，缓存闲置后通常在几小时到几天内清掉。\[2] 微软文档也有保留时间、未使用清理等规则；部分新模型缓存写入还会单独计费。\[1] 别只看宣传词，按所用模型的文档核对。
+* **“所有厂商的实现一样。”** DeepSeek 自动开启前缀缓存；Azure OpenAI 对旧模型用自动缓存与 key，对部分新模型提供显式断点、TTL 等选项，规则和价格随模型变。\[1]\[2] 你写下的“稳定前缀”原则跨厂商通用，具体参数不通用。
 
-1. 任务建模：目标、输入边界、约束、验收标准；
-2. 执行编排：顺序/并行、依赖关系、失败重试策略；
-3. 结果审查：功能正确性、风险检查、日志留痕；
-4. 收尾交接：结论、证据、未解问题、下一步建议。
+把稳定内容放前面、只往后追加变化，是最值得先改的习惯：见 [让提示缓存更容易命中](/docs/ai-notes/practice/stable-prefix/)。相关：[上下文窗口](/docs/ai-notes/01-input/context-window/)、[Token（词元）](/docs/ai-notes/01-input/token/)。
 
-## 缺失但关键的概念（已补充到子文档）
+## 来源与定位
 
-* 流程状态机（Pending/In Progress/Blocked/Done）；
-* 失败分级（可重试 / 需人工介入 / 必须终止）；
-* 交接质量评分（完整性、可执行性、可追溯性）。
+1. Microsoft Learn, [Prompt caching with Azure OpenAI in Microsoft Foundry Models](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/prompt-caching)（2026-11-06 更新）：“Prompt caching”开头（定义与对输出的影响）；“Getting started”（1,024 token 门槛、一个字符不同即 miss）；“Best practices”（稳定内容放前、动态内容放后、对话历史只追加）；“Prompt cache retention”（保留与清理）；“Frequently asked questions”（缓存写入收费）。
+2. DeepSeek API Docs, [Context Caching](https://api-docs.deepseek.com/guides/kv_cache/)（2026-12-18 查看）：“Cache Persistence and Hit Rules”“Example 1”“Example 2”“Hard Disk Cache and Output Randomness”“Additional Notes”。
+3. Gim et al. (2024), [Prompt Cache: Modular Attention Reuse for Low-Latency Inference](https://arxiv.org/abs/2311.04934), MLSys 2024，arXiv:2311.04934v2：摘要（p. 1，复用常见文本片段的注意力状态；降低首 token 延迟）。
 
+**入选记录：** 权威来源：Microsoft Learn、DeepSeek 官方 API 文档、Gim et al. (2024) 原始论文；重要性：能直接解释 Agent 多轮调用里的延迟与费用，以及“开头改一个字为什么后面都要重算”的取舍；被多家官方文档作为独立功能定义。OpenAlex 在 2026-12-18 记录该论文被引 481 次，仅作旁证。
 
-# Task Decomposition 方法
 
+# 自注意力
 
 
-## 1) 为什么拆解决定上限
 
-复杂任务失败的根因，通常不是模型能力不足，而是任务定义模糊。\
-高质量拆解能显著降低返工、误改和上下文污染。
+**一句话定义：** 自注意力（self-attention）是让同一序列中不同位置相互参照的机制：每个位置由自己的表示投影出 Query，与各位置的 Key 算相关性权重，再对这些位置的 Value 加权求和，得到新的表示。\[1]
 
-## 2) 拆解原则
+## 为什么重要
 
-* 单任务单目标：每个任务只产出一个可验证结果；
-* 低耦合：任务之间不共享隐式状态，输入显式声明；
-* 先验收后执行：先写完成条件，再做改动；
-* 可回滚：每个任务都能独立撤销，不影响全局。
+自注意力是 Transformer 的核心子层；微软的入门文档说现代 LLM 的架构通常是 Transformer。\[1]\[3] 原论文的模型完全基于注意力机制，去掉了循环和卷积；作者报告它在两个翻译任务上质量更好，同时更可并行、训练时间更短。\[1]
 
-## 3) 任务描述模板（建议）
+它也解释了“长上下文”为什么有代价：标准的自注意力让每个位置与序列中所有位置算相关性，计算量随序列长度呈二次增长。\[2] 序列从 n 个 token 变成 2n 个，要比较的位置对约变成 4n²，所以长上下文不是把窗口数字改大就免费。后续的 Longformer 等工作正是通过局部窗口注意力加全局注意力，把这条开销改成随长度线性增长。\[2]
 
-1. 目标：解决什么问题，影响范围是什么；
-2. 输入：允许访问的数据、文件、工具边界；
-3. 动作：新增/修改/删除哪些内容；
-4. 验收：如何通过命令、测试、人工审查验证；
-5. 风险：可能误伤点与兜底方案。
+多头注意力（multi-head attention）则把 Query、Key、Value 线性投影成多组并并行计算，让模型能同时关注不同表示子空间、不同位置的信息。\[1]
 
-## 4) 状态机与调度
+## 最小例子
 
-推荐把任务状态明确为：
+只看一个位置怎样汇总整句话：
 
-* Pending：待执行；
-* In Progress：执行中；
-* Blocked：被依赖或异常阻塞；
-* Done：已验证完成。
+1. 每个位置给出三样东西：**Query**（我在找什么）、**Key**（我怎样被匹配）、**Value**（我实际带出的信息）。在编码器的自注意力层里，三者来自同一处：上一层编码器的输出。\[1]
+2. 用这个位置的 Query 与每个位置的 Key 做点积，除以 `sqrt(d_k)`，再对结果做 softmax，得到一组和为 1 的权重。原论文的公式是 `Attention(Q, K, V) = softmax(QK^T / sqrt(d_k)) V`。\[1]
+3. 用这组权重对每个位置的 Value 加权求和，就是该位置这一层的新表示。\[1]
 
-遇到 Blocked 时，优先输出“阻塞原因 + 建议下一步”，而不是继续盲试。
+举个只作示意的例子：某位置对 A、B、C 三个位置算出的权重分别为 0.7、0.2、0.1，它这一层的输出就是 `0.7·V_A + 0.2·V_B + 0.1·V_C`。真实模型的维度和头数由架构超参数设定（例如原论文的 `d_model=512`、`N=6`、`h=8`），投影权重由训练得到；这里只是为了看清“加权求和”。\[1]
 
-## 5) 反模式
+## 常见误解与边界
 
-* 用“修一下这里”这类模糊描述直接执行；
-* 把探索、实现、验证混在一个任务里；
-* 只给结论，不保留中间证据与决策理由。
+* **“Transformer 就是自注意力。”** 原论文的编码器层除了多头自注意力，还有逐位置前馈网络、残差连接与层归一化；解码器的自注意力子层带掩码，并额外插入编码器-解码器注意力；模型入口还有嵌入与位置编码。\[1]
+* **“所有注意力机制都按二次方增长。”** “随序列长度二次增长”说的是标准全连接自注意力；Longformer 用局部窗口加全局注意力使其随长度线性增长。\[2] 具体模型用了哪种注意力、做了什么优化，要看它的架构文档，别一概而论。
+* **“注意力权重就是模型给出的解释。”** 权重表示这一层如何加权汇总 Value。原论文把检查注意力分布作为可解释性的一项附带观察（p. 7），并没有主张它是因果解释。\[1] 看到权重高，不足以证明模型这次回答是由它引起的。
 
+实践里最直接的提醒是：上下文越长，标准自注意力的计算量与显存压力越可能快速上升；关键信息也不要假设放在长材料中间和开头等价。相关：[上下文窗口](/docs/ai-notes/01-input/context-window/)、[Token（词元）](/docs/ai-notes/01-input/token/)。可落地做法见 [给 coding agent 交代任务的最小模板](/docs/ai-notes/practice/task-brief/)。
 
-# Harness 基线设计
+## 来源与定位
 
+1. Vaswani et al. (2017), [Attention Is All You Need](https://arxiv.org/abs/1706.03762), arXiv:1706.03762v7：摘要（p. 1，完全基于注意力、更可并行）；第 3.1 节（p. 3，编码器层组成、`d_model=512` 与 `N=6`）；第 3.2.1 节（p. 4，缩放点积注意力与公式）；第 3.2.2 节（pp. 4–5，多头注意力、`h=8`）；第 3.2.3 节（p. 5，三种注意力用法与掩码）；第 3.4–3.5 节（pp. 5–6，嵌入与位置编码）；第 4 节与第 6 页（自注意力层的顺序操作与计算复杂度讨论）；第 7 页（把检查注意力分布作为可解释性的附带观察）。
+2. Beltagy, Peters & Cohan (2020), [Longformer: The Long-Document Transformer](https://arxiv.org/abs/2004.05150), arXiv:2004.05150v2：摘要（p. 1，标准自注意力随序列长度二次增长；Longformer 的局部窗口加全局注意力线性增长）；第 3 节（p. 3，原始 Transformer 自注意力为 O(n²) 时间与显存复杂度；p. 4，全连接自注意力的显存二次增长）。
+3. Microsoft Learn, [LLM Fundamentals](https://learn.microsoft.com/en-us/agent-framework/journey/llm-fundamentals)（2026-08-25 更新）：“What is an LLM?”：现代 LLM 的架构通常是 Transformer。
 
+**入选记录：** 权威来源：Vaswani et al. (2017) 原论文、Beltagy et al. (2020) 原论文，两条相互独立；辅助来源：Microsoft Learn。重要性：理解上下文成本、长上下文技术与 Transformer 内部机制的必需前置；能解释“上下文变长为什么计算与费用增长很快”这一取舍。OpenAlex 在 2026-12-18 记录前者被引 132,883 次、Longformer 8,057 次，仅作旁证，不计入入选门槛。
 
-## 1) Harness 解决什么问题
 
-Harness 用于回答一个核心问题：\
-这次改动是“真实提升”，还是“样例碰巧更好”。
+# Agent 循环
 
-## 2) 评测集设计原则
 
-* 覆盖面：高频场景 + 高风险场景 + 长尾场景；
-* 分层：冒烟集（快）、回归集（稳）、完整集（全）；
-* 可追溯：每条样本有来源、标签、评分依据；
-* 可演进：定期剔除过期样本并补充新故障样本。
 
-## 3) 指标体系建议
+**一句话定义：** Agent 循环是一种运行方式：模型根据当前目标与上下文决定下一步（通常是调用工具），环境返回结果或错误，模型再根据新反馈调整，如此重复直到满足停止条件或交还给人。\[1]\[2]\[3]
 
-* 正确性：任务完成率、结构化输出合法率；
-* 可靠性：失败率、重试成功率、结果一致性；
-* 经济性：平均成本、P95 成本、缓存命中收益；
-* 性能：P50/P95 时延、超时率、队列堆积。
+## 为什么重要
 
-## 4) 固定实验条件
+单次模型调用只能根据已有上下文回答一次，LLM 本身不能自行采取行动，需要外部代码执行工具调用。\[4] Agent 让 LLM 管理任务的推进：它能利用工具取回新信息、采取动作，注意到工作已完成，或主动纠正先前的动作；失败了可以停下来把控制交还用户。\[1]
 
-为保证可比性，至少固定以下变量：
+循环的关键是环境反馈。ReAct 论文让模型交替生成推理轨迹与动作，动作连接外部来源（如知识库、API），带回的新信息再参与下一步推理；作者报告，这种交替有助于跟踪和更新计划、处理异常，也减少了只靠内部推理时的幻觉传播。\[2] 微软则把 Agent 描述为在原始 LLM 调用外包一层结构：指令、工具、会话、中间件与运行时循环；该页也把只有指令的版本称为最简单的 agent。\[3]
 
-* 模型版本与关键参数；
-* 检索索引快照与配置；
-* Prompt 模板版本；
-* 工具调用策略与超时阈值。
+代价是循环会放大成本与错误。Anthropic 的工程博客提醒自主 Agent 带来更高费用与错误累积风险，需要沙箱与护栏；OpenAI 指南也把护栏视为 Agent 的关键组件。\[1]\[5] 所以循环要有退出条件。OpenAI 指南列出的常见条件包括特定工具调用、交出某种结构化输出、出错或达到最大轮数；高风险动作应触发人工监督，必要时把控制交还用户。\[1]
 
-## 5) 输出物建议
+## 最小例子
 
-每次评测都应产出：
+以“修好一个失败的测试”为例（用来理解循环的示意，不是某个产品的实际实现）：
 
-* 汇总报告（核心指标变化）；
-* 差异样本列表（变好/变差案例）；
-* 结论建议（可发布 / 需复核 / 阻断发布）。
+1. 模型读失败信息（工具返回 traceback），分析可能原因。
+2. 模型调用改文件工具，再调用跑测试的工具。
+3. 如果还失败，新的日志进入上下文，模型据此改计划；如果通过，它停止调用工具并给出总结。
+4. 如果反复失败，达到最大轮数或触碰到需要你确认的动作，循环停下交还给人。
 
-## 6) 常见反模式
+这里的“看结果再决定下一步”不是把模型变聪明了，而是每一步都把环境的真实反馈放进了下一次输入。\[1]\[2]
 
-* 只保留“最终分数”，不保留样本证据；
-* 每次改动都换评测集，无法横向比较；
-* 不区分失败严重度，导致高风险问题被平均分掩盖。
+## 常见误解与边界
 
+* **“所有会调用模型的程序都是 Agent。”** 定义并不完全统一。Anthropic 说业界对 Agent 有几种用法；OpenAI 指南也把简单聊天、单轮 LLM 调用与 Agent 区分开：LLM 不控制工作流执行的，不算 Agent。\[1]\[5] 本页采用一个共同核心：由模型动态决定多步流程，并依据工具反馈推进；固定代码路径的工作流不算。
+* **“Agent 循环就是 ReAct，必须输出 Thought/Action/Observation。”** ReAct 是 2022 年首次公开、2023 年在 ICLR 发表的一项研究方法，用交替的推理轨迹和动作做提示。\[2] 本页只把它当作一种提示式研究范式，不要求复刻 Thought/Action/Observation 的文本格式；模型提供方的工具调用格式本来就各不相同（JSON function calls、XML 风格标签、特殊 token 等）。\[2]\[4]
+* **“循环越多、自主性越高越好。”** 更多轮次意味着更多 token、更长等待与错误累积的机会；OpenAI 指南列出退出条件并强调护栏，Anthropic 也建议从最简单的方案开始、只在确有收益时增加复杂度。\[1]\[5]
 
-# Introduction
+实践里，给 Agent 一个可观察的完成标准，并告诉它哪些动作要先问你，循环才容易收敛：见 [给 coding agent 交代任务的最小模板](/docs/ai-notes/practice/task-brief/)。前置概念：[工具调用](/docs/ai-notes/03-act/tool-calling/)。相关：[上下文窗口](/docs/ai-notes/01-input/context-window/)。
 
+## 来源与定位
 
+1. OpenAI (2025), [A Practical Guide to Building Agents](https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf)：p. 4（Agent 用 LLM 管理工作流、用工具取信息与行动、能判断完成、纠错或停下；非 Agent 的定义）；p. 13–15（单 Agent 以循环运行到退出条件，包括工具调用、结构化输出、错误、最大轮数）；p. 24–25（护栏是部署的关键组件）；p. 26、p. 31（需要时升级到人；高风险动作触发人工监督，必要时交还控制）。
+2. Yao et al. (2023), [ReAct: Synergizing Reasoning and Acting in Language Models](https://arxiv.org/abs/2210.03629), ICLR 2023，arXiv:2210.03629v3：摘要（p. 1）；引言（p. 2）；第 2 节（p. 3，交替的推理轨迹、动作与思考）。
+3. Microsoft Learn, [From LLMs to Agents](https://learn.microsoft.com/en-us/agent-framework/journey/from-llms-to-agents)（2026-08-25 更新）：开头（原始 LLM 调用无状态、无工具；Agent 在原始调用外包一层结构：指令、工具、会话、中间件与运行时循环）；“What an agent adds”（指令、工具、会话、中间件、LLM Provider）；“Your first agent: instructions only”（只有指令时也叫最简单的 agent）。
+4. Microsoft Learn, [LLM Fundamentals](https://learn.microsoft.com/en-us/agent-framework/journey/llm-fundamentals)（2026-08-25 更新）：“What LLMs struggle with”：LLM 不能自行行动，需要外部代码执行工具调用。
+5. Anthropic, [Building Effective Agents](https://www.anthropic.com/research/building-effective-agents)（工程博客，2024-12-19 发表，2026-10-09 修改；页面注明工具生态自 2024 年 12 月以来已变化；B 级辅助，不计入门槛）：“What are agents?”（工作流与 Agent 的区别）；“Agents”节（基于环境反馈在循环中使用工具、ground truth、成本与错误累积、护栏）；“Summary”（从简、透明）。
 
-这一部分关注“如何证明可用”，把“主观觉得不错”变成“指标可验证”。\
-评测的价值不在打分本身，而在为发布决策提供证据。
+**入选记录：** 权威来源：OpenAI 官方指南、Yao et al. (2023) 原始论文、Microsoft Learn；辅助来源：Anthropic 工程博客（仅作工程经验，不计入两条来源门槛）。重要性：解释“为什么 Agent 能根据报错修正”和“为什么它会反复试同一招直到超轮次”的必要概念；与工具调用一起是理解 coding agent 行为的前置。OpenAlex 在 2026-12-18 记录 ReAct 被引 15,896 次，仅作旁证。
 
-## 可靠性工程的三层闭环
 
-* 事前：基线构建（Harness）与任务集治理；
-* 事中：回归门禁（Regression Gate）阻断退化；
-* 事后：线上观测、故障复盘、数据反哺评测集。
+# ③ 采取行动
 
-## 必看的核心指标
 
-* 质量：正确率、拒答率、引用准确率；
-* 效率：端到端时延、吞吐、超时率；
-* 成本：单请求成本、峰值预算、资源占用；
-* 稳定性：波动区间、长尾失败率、版本漂移。
 
-## 常见误区
+模型本身只生成 token。让它能读文件、跑命令、改代码的，是外面的程序：模型提出工具调用，程序执行并把结果送回来；Agent 循环把这一步一步接起来，直到满足停止条件。
 
-* 只做离线评测，不追线上反馈；
-* 只看平均分，不看长尾和严重错误；
-* 只评功能正确，不评成本与时延。
+* [工具调用](/docs/ai-notes/03-act/tool-calling/)：模型只负责生成工具名和参数，执行与回传由应用程序完成。
+* [Agent 循环](/docs/ai-notes/03-act/agent-loop/)：模型根据环境反馈反复决定下一步；讲清循环、反馈与退出条件。
 
 
-# Regression Gate 策略
+# 工具调用
 
 
 
-## 1) Regression Gate 的定位
+**一句话定义：** 工具调用（tool calling，也常叫 function calling）是模型按约定 schema 输出要调用的工具名和参数；模型只生成这个调用请求，真正的执行由你的应用程序（或 Agent 框架、托管运行时）完成，结果再送回去给模型。\[1]\[2]\[3]\[4]
 
-Regression Gate 是发布前的硬门禁。\
-目标不是追求“全指标最优”，而是阻止明显退化进入生产环境。
+## 为什么重要
 
-## 2) 门禁分层（建议）
+LLM 只会生成 token：它不能自己发邮件、查数据库、跑命令或打开文件。\[3] 工具补上了“行动”这一半。OpenAI 的指南把工具分成三类用途：取回数据与上下文、执行动作，以及把另一个 Agent 当成工具调用。\[5]
 
-* **L1 自动门禁（必须通过）**\
-  关键场景通过率不低于基线；严重错误不得上升。
+理解“模型只提议，外部才执行”也是一条安全边界。模型生成的工具名和参数可能出错：调错工具、参数不合 schema、JSON 不合法，甚至被不可信的工具结果诱导。所以应用程序要在产生副作用前校验并授权，高风险操作使用审批与最小权限。\[1]\[2]\[3]\[4]
 
-* **L2 经济门禁（需满足预算）**\
-  成本、时延、资源消耗在目标阈值内。
+工具本身也吃上下文预算：工具定义会被注入提示，描述、参数说明都会占 token；工具越多，留给对话历史和回答的 token 越少。\[1]\[3]
 
-* **L3 业务门禁（人工复核）**\
-  关键路径样本人工抽检通过，引用与结论一致。
+## 最小例子
 
-## 3) 阈值设计方法
+一个查天气的工具调用大致经过四步，来自 DeepSeek 文档的示例流程：\[2]
 
-1. 先定义“不可退化指标”（如严重错误数）；
-2. 再定义“可波动指标”（如平均时延）；
-3. 最后给出波动区间（如 ±3%）和例外处理流程。
+1. 你在请求里提供工具定义：名字 `get_weather`、参数 `location` 与工具描述（`description`）。
+2. 用户问“杭州天气怎么样”。模型返回一条工具调用：`get_weather({"location": "Hangzhou"})`，它没有去查天气。
+3. 你的应用程序执行 `get_weather`（示例直接回填 24℃；真实接入时再调用天气 API），把结果作为带对应 `tool_call_id` 的工具消息追加回对话。
+4. 再请求模型。模型看到工具结果，组织成自然语言回答。微软文档展示的 Chat Completions 示例使用 `tool_calls` 数组与 `role: "tool"` 消息，格式随 API 变。\[1]
 
-## 4) 例外处理与回滚
+如果第 3 步没有人执行，模型就只是一个说要调用的文本生成器，天气不会被查到。
 
-* 例外必须记录：审批人、原因、影响范围、失效时间；
-* 上线后触发红线要自动告警并进入回滚流程；
-* 回滚后要把故障样本纳入回归集，避免重复发生。
+## 常见误解与边界
 
-## 5) 常见反模式
+* **“模型自己执行了工具。”** 没有。DeepSeek 文档明确写道“模型本身不执行具体函数”；微软的 LLM 入门文档也把“LLM 从不执行任何东西，只生成请求”称为关键安全边界。\[2]\[3] 执行者可以是你的代码、框架或托管的运行时，但不是语言模型在直接操作。\[4]
+* **“模型生成的调用一定合法。”** 微软文档提醒 JSON 响应不总是有效，模型也可能生成不符合 schema 的参数、调用未提供的函数，需要额外的解析与错误处理。\[1]\[3]
+* **“工具越多，Agent 越强。”** 工具定义会占 token，模型还要在更多选项里选。\[1]\[3] 先把少量、用途清楚、经过测试的工具定义好，比一股脑塞几十个更可控。
+* **“工具调用就是 MCP。”** 不是。工具调用是模型提出调用、应用执行并回传的机制；MCP 是应用怎样用统一协议向模型/宿主暴露外部工具与上下文的协议层。两者是上下游关系，详见 [MCP](/docs/ai-notes/04-connect/mcp/)。
 
-* 把门禁当作“形式化步骤”，阈值长期无人维护；
-* 只看一次通过，不追踪发布后漂移；
-* 例外开口太大，最终门禁失效。
+实践中，把允许使用的工具、需要先问你的动作写进任务边界：见 [给 coding agent 交代任务的最小模板](/docs/ai-notes/practice/task-brief/)。相关：[Agent 循环](/docs/ai-notes/03-act/agent-loop/)。
 
+## 来源与定位
 
-# Embedding 与切块策略
+1. Microsoft Learn, [How to use function calling with Microsoft Foundry Models](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/function-calling)（2026-08-25 更新）：开头定义与三步流程；“Prompt engineering with functions”（函数定义注入 system message 并消耗 token）；“Important”关于 JSON 可能无效；“Using function calling responsibly”（校验、最小权限、用户确认）。
+2. DeepSeek API Docs, [Tool Calls](https://api-docs.deepseek.com/guides/tool_calls/)（2026-12-18 查看）：“Non-thinking Mode”示例后的执行流程（1–4 步）与 Note：“模型本身不执行具体函数”。
+3. Microsoft Learn, [LLM Fundamentals](https://learn.microsoft.com/en-us/agent-framework/journey/llm-fundamentals)（2026-08-25 更新）：“What LLMs struggle with”（无法自行行动）；“How LLMs learn to use tools”与“Why this matters”（只生成调用请求、应用执行并回传、工具描述占上下文、模型会出错）。
+4. Microsoft Learn, [Tools Overview](https://learn.microsoft.com/en-us/agent-framework/agents/tools/)（2026-10-22 更新）：开头 Warning（调用与参数由模型生成，副作用前要校验授权，高风险工具要审批与最小权限）；“Tool Types”与提供方说明（Hosted MCP Tools 等托管工具由提供方运行时执行）。
+5. OpenAI (2025), [A Practical Guide to Building Agents](https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf), p. 4（Agent 用工具获取上下文与采取行动）、p. 9（数据、动作、编排三类工具）。
 
+**入选记录：** 权威来源：Microsoft Learn、DeepSeek 官方 API 文档、OpenAI 官方指南；重要性：Agent 循环与 MCP 的必需前置；直接解释“模型说它跑了测试但其实没有”“工具结果污染后续决策”“工具描述为什么也占窗口”等具体失败与成本。OpenAlex 旁证未计入门槛。
 
 
-## 1) 问题定义
+# ④ 连接外部
 
-Embedding 与 Chunking 的目标不是“把文档切碎”，而是让检索系统能稳定找回**可回答问题的证据单元**。\
-检索质量差时，继续调 Prompt 往往只能掩盖问题，不能解决问题。
 
-## 2) Chunking 设计原则
 
-* 语义完整优先：按标题、段落、步骤、表格边界切分；
-* 单块单主题：一个 chunk 最好只服务一个检索意图；
-* 适度重叠：降低边界信息断裂，避免答案“差最后一句”；
-* 元数据外置：来源、版本、更新时间、权限标签要结构化存储。
+工具一多，每个 AI 应用都为某个外部系统写一套私有适配就很笨重。MCP 把宿主、客户端、服务器和工具描述的接口定成标准协议，让同一批外部能力可以接入不同的 AI 应用。
 
-## 3) Embedding 选型与索引要点
+* [MCP](/docs/ai-notes/04-connect/mcp/)：它是什么、host / client / server 各管什么，以及它和工具调用是什么关系。
 
-* 模型选型优先看领域匹配，而不是只看通用榜单分数；
-* 索引设计要考虑过滤条件（租户、权限、时间）；
-* 混合检索（关键词 + 向量）通常比纯向量更稳健；
-* 重排（rerank）应聚焦“前 k 条质量”，而非全量排序精度。
 
-## 4) 评估指标（建议同时看离线与在线）
+# MCP
 
-* 命中率（Hit\@k）：正确证据是否进入候选集合；
-* 覆盖率（Coverage）：复杂问题所需证据是否齐全；
-* 噪声率（Noise）：无关 chunk 占比是否过高；
-* 证据密度：最终输入给模型的上下文中有效信息占比。
 
-## 5) 常见失败模式
 
-* **按固定字符切块**：跨段断裂，关键前提和结论被拆开；
-* **元数据缺失**：召回出来但无法过滤过期或低可信来源；
-* **只做向量检索**：对精确术语、配置项、错误码召回不稳定。
+**一句话定义：** MCP（Model Context Protocol）是一个基于 JSON-RPC 的开放协议：AI 应用作为 host 创建 client，每个 client 与一个外部 server 对应，server 通过标准原语向应用/模型暴露工具（tools）、资源（resources）和提示（prompts）。\[1]\[2]
 
-## 6) 落地建议
+## 为什么重要
 
-1. 先用 50\~100 个真实问题做离线标注集；
-2. 每次只改一个变量（切块大小、重叠、检索 k、重排模型）；
-3. 记录“检索结果 + 最终回答”，定位问题在检索还是生成；
-4. 设立回归阈值，避免优化 A 场景却破坏 B 场景。
+没有统一协议时，每个 AI 应用要接一个外部系统，都得为它单独写适配。MCP 借鉴 Language Server Protocol 的思路，把“怎样把外部上下文与工具接进 AI 应用”标准化。\[1] OpenAI 的 Agents SDK 文档把它概括为“标准化应用怎样向语言模型暴露工具与上下文”；微软也把它描述为连接 AI 应用与外部系统的开放协议。\[4]\[5]
 
+架构上，host 是应用本体，负责创建和管理多个 client、控制权限与用户同意；每个 client 只连一个 server；server 可以是本地进程或远端服务，暴露自己负责的能力。\[1]\[2] 规范还明确：server 只应拿到必要的上下文，不应看到完整对话或其他 server；完整历史留在 host，跨 server 的交互由 host 控制。\[2] 这能帮你判断“装了这个 server，它到底能看到什么、能做什么”。
 
-# Introduction
+安全上，MCP 的 tools 是 model-controlled：模型可以发现并主动调用。规范建议始终有能拒绝调用的人在环内，应用应显示暴露了哪些工具、调用时给出可见提示，对操作要求用户确认。\[3] 工具描述与注解在来自不可信 server 时应当作不可信。\[1] 所以“连上了 MCP server”不是“把权限全交出去”。
 
+## 最小例子
 
+一个 IDE 或聊天应用作为 host 启动，连接一个提供文件检索的本地 MCP server：
 
-这一部分回答“为什么这样做”，用于建立 AI 系统设计的底层判断标准。\
-如果没有 Foundations，后面的流程与工具往往只能靠试错堆出来。
+1. host 为这个 server 创建一个 client。支持 tools 的 server 会声明 `tools` 能力；按 2026-07-28 规范，客户端可以在发起其他请求前用 `server/discover` 做能力发现，每个请求也自带版本与客户端能力。\[2]\[3]
+2. server 提供工具列表：每个工具有 `name` 与 `inputSchema`，`description`、`title`、注解等为可选，例如一个按内容搜索工作区文件的工具。\[3]
+3. 模型需要找代码时，生成对 `search_files` 的调用请求；host 按权限规则决定是否批准，client 用 `tools/call` 把请求发给对应的 server。\[2]\[3]
+4. server 执行搜索，把结果返回给应用，应用再把工具结果交回模型。\[2]\[3]
 
-## 本模块覆盖的核心问题
+MCP 并没有让模型跳过“工具调用”；它标准化的是应用与外部系统之间的连接、工具发现与描述、调用（`tools/call`）和结果回传；模型生成调用请求这一步仍由工具调用机制承担。\[3]\[4]\[5]
 
-* 模型边界：模型擅长什么、不擅长什么，哪些问题应交给外部系统；
-* 上下文治理：在有限窗口内如何安排指令、证据与历史；
-* 语义检索：如何把知识库转成“可被正确召回”的结构；
-* RAG 架构：如何在准确性、成本、时延之间做可解释的取舍。
+## 常见误解与边界
 
-## 关键设计原则
+* **“MCP 是一个模型、框架或 Python 库。”** 不是。MCP 是开放协议，由规范定义 host、client、server 的职责、消息和原语。\[1]\[2]
+* **“有了 MCP 就不用工具调用。”** 不是替代关系。模型仍要能生成工具调用；MCP 是应用侧的集成协议。微软 Agent Framework 文档明确说，本地 MCP 工具从模型提供方的视角看仍属于 function tools。\[5]
+* **“MCP server 能看到整个对话，而且默认可信。”** 规范的设计原则要求 server 只拿必要上下文、看不到完整对话；应用应在调用工具前取得用户同意；客户端必须把工具注解视为不可信（除非来自可信 server），规范也提醒工具行为描述同样应按不可信处理。\[1]\[2]\[3]
+* **“照旧教程装就行。”** 规范是带版本号的。本页依据 2026-12-18 时仓库 main 上的 `2026-07-28` 规范写成；该版把请求定义为无状态、每次携带版本与能力，且 sampling 与 roots 已标记为弃用。\[2] 读旧教程时先确认它对应的协议版本。
 
-1. 把“猜测”变成“证据”：优先给模型可验证上下文，而不是更长提示词；
-2. 把“能力”拆成“链路”：召回、重排、生成、校验分层设计；
-3. 把“效果”落到“指标”：准确率、拒答率、引用质量、延迟与成本同时跟踪。
+实践里，连接外部 server 之前先问：它暴露哪些工具、需要什么凭据、会接触哪些数据、哪些调用要你批准。任务边界写法见 [给 coding agent 交代任务的最小模板](/docs/ai-notes/practice/task-brief/)。前置概念：[工具调用](/docs/ai-notes/03-act/tool-calling/)。
 
-## 常见反模式
+## 来源与定位
 
-* 只看最终回答，不看检索命中与证据覆盖；
-* 只调 Prompt，不管理知识源质量与更新时效；
-* 只追求通过率，不治理长尾错误与失败类型分布。
+1. Model Context Protocol Specification 2026-07-28（固定到提交 `22b2c1a`），[Specification / index.mdx](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/22b2c1a040990fbc07743a758002a72a278d3c33/docs/specification/2026-07-28/index.mdx)：L7–L12（开放协议，连接 LLM 应用与外部数据源、工具）；L29–L46（JSON-RPC、host/client/server、借鉴 LSP）；L58–L66（Resources、Prompts、Tools 等）；L100–L119（用户同意、工具安全、注解不可全信）。
+2. 同一规范的 [Architecture / index.mdx](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/22b2c1a040990fbc07743a758002a72a278d3c33/docs/specification/2026-07-28/architecture/index.mdx)：L7–L12（host-client-server、无状态、JSON-RPC）；L49–L83（host、client、server 的职责）；L102–L108（server 不应读取完整对话）；L117–L130（能力协商、client 在每个请求带能力、server 在 `server/discover` 响应中声明能力）。
+3. 同一规范的 [Server / Tools / index.mdx](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/22b2c1a040990fbc07743a758002a72a278d3c33/docs/specification/2026-07-28/server/tools.mdx)：L7–L10（server 暴露可被语言模型调用的工具与 schema）；L23–L41（model-controlled、human in the loop、调用提示）；L45–L74（`tools` 能力、`tools/list`、稳定顺序）；L135–L145（`tools/call` 调用）；L289–L312（Tool 字段：`name`、`inputSchema` 必填，`description` 等可选；客户端必须把工具注解视为不可信，除非来自可信 server）。
+4. OpenAI Agents SDK 文档, [Model context protocol (MCP)](https://openai.github.io/openai-agents-python/mcp/)（2026-12-18 查看）：开头引用 MCP 的定义；“Trust MCP servers before connecting”安全提示；多种传输方式与审批流程。
+5. Microsoft Learn, [Model Context Protocol (MCP) on Windows overview](https://learn.microsoft.com/en-us/windows/ai/mcp/overview)（2026-06-04 更新）：开头对 MCP 与开放协议标准的说明。另见 [Agent Framework Tools Overview](https://learn.microsoft.com/en-us/agent-framework/agents/tools/)（2026-10-22 更新）的 Tool Types 与提供方说明：本地 MCP 工具从提供方视角看是 function tools。
 
+**入选记录：** 权威来源：MCP 官方规范（2026-07-28）、OpenAI Agents SDK 官方文档、Microsoft Learn，相互独立；重要性：解释“为什么同一个 MCP server 能接入不同 AI 应用”和“连接外部工具时权限边界在哪”的规范基础；在微软与 OpenAI 的官方文档中都被作为工具接入的一种正式方式，具有跨厂商采用证据。规范版本与日期须随更新复核。
 
-# Context Window 设计
 
+# 上下文窗口
 
 
-## 1) 问题定义：Context Window 不是“容量”，而是“约束系统”
 
-Context Window 不只是 token 上限，更是指令优先级、注意力分配和成本结构的综合约束。\
-超限不是唯一问题，常见情况是“未超限但质量退化”，例如指令被稀释、关键信息埋在中段（lost-in-the-middle）。
+**一句话定义：** 上下文窗口（context window）是一次请求中模型能处理的 token 上限；微软与 DeepSeek 的文档都表明，输入与生成输出的总长度受这个上下文长度限制。具体到某家提供方，仍要看它自己的限制说明。\[1]\[6]
 
-## 2) 设计目标：把 token 当预算来管理
+## 为什么重要
 
-* 保留“不可丢信息”：系统指令、任务目标、强约束条件；
-* 控制“高变信息”：用户上下文、检索片段、临时中间结果；
-* 压缩“低价值信息”：冗余对话历史、重复日志、无效失败尝试。
+模型每次生成回答时，看到的是这一次请求里的 token 序列。系统提示、对话历史、用户输入，以及模型正在生成的输出，都要算进这个固定预算。\[2] 工具定义属于提示的一部分，会消耗 token；工具结果作为会话中的消息回传，也进入后续请求的上下文。\[2] 输入占得越多，留给输出的空间就越少。\[1]
 
-## 3) 实践策略
+能装下，也不等于都能同样可靠地用上。Liu 等人在 2023 年的研究里用多文档问答和键值检索测试了多种开放与闭源模型：相关信息出现在上下文开头或结尾时往往表现更好，放在中间时在不少测试里显著下降，即使模型明确支持长上下文也是如此。\[4] 论文把这种 U 形曲线作为主要发现之一。效应也因模型与任务而异：在键值检索里，Claude-1.3 与 Claude-1.3（100K）等模型在全部测试长度上近乎满分。\[4]
 
-### 指令分层
+## 最小例子
 
-* 系统层：角色、边界、输出格式、禁止项；
-* 任务层：当前目标、输入摘要、验收标准；
-* 证据层：检索结果、日志片段、结构化数据。
+微软文档用 100 token 的窗口举例：若用词级切分，输入句占 9 个 token，就只剩 91 个 token 可以输出；换成字符级切分，同一句占 34 个 token，只剩 66 个。\[1]
 
-### 历史管理
+另一个容易混淆的是“标称长度”的口径。DeepSeek 的 Models & Pricing 在 2026-12-18 时把 `CONTEXT LENGTH`（1M）和 `MAX OUTPUT`（384K）分两行列出。\[3] 同厂商的 Chat Completions API 文档把关系说清楚了：输入 token 与生成 token 的总长度受模型上下文长度限制，`max_tokens` 是单次响应可生成的最大 token 数，允许范围是 1 到 384K。\[6] 所以这里的 1M 是输入加输出合计的上下文上限，384K 是单次最多能生成多少，不是另一份可以叠加的预算。
 
-* 对话历史采用“滚动摘要 + 关键锚点”而非全文回放；
-* 对失败尝试只保留“失败原因 + 不可行路径”，减少重复踩坑；
-* 明确历史有效期，过期信息进入归档，不再默认注入。
+## 常见误解与边界
 
-### 预算配比（可作为初始模板）
+* **“窗口大，就不会忘。”** 容量和可靠使用不是一回事。Lost in the Middle 的结论来自它当时测试的模型和任务（多文档问答、键值检索）；键值检索里有些模型在全部测试长度上近乎满分，位置效应随模型与任务而异，这项研究不能证明所有新模型都必然有同样的偏差；但它足以说明“只要放进窗口就等价”不成立。\[4]
+* **“上下文窗口就是模型的长期记忆。”** 窗口是这一次请求的预算，不是跨会话存储。原始 LLM 调用是无状态的；除非应用把需要的历史再次放进来，否则模型看不到上一轮内容。\[2]\[5]
+* **“宣传的窗口数字就是我能用的输入额度。”** 上下文长度通常已包含输入与生成输出，不是纯输入额度。厂商会把上下文长度和单次最大输出分开列；具体数值与功能限制以模型文档为准。\[1]\[3]\[6]
+* 上面的 1M / 384K 是查看当天的文档快照；模型和限制会变，引用前重新核对。\[3]
 
-* 15%：系统与约束；
-* 25%：当前任务与验收标准；
-* 45%：证据与检索片段；
-* 15%：中间推理与输出缓冲。
+实践含义是：关键约束别只埋在长材料的中间，上下文也不是塞得越满越好。可参考 [给 coding agent 交代任务的最小模板](/docs/ai-notes/practice/task-brief/)。相关：[Token（词元）](/docs/ai-notes/01-input/token/)、[自注意力](/docs/ai-notes/02-compute/self-attention/)。
 
-## 4) 失败模式与修复
+## 来源与定位
 
-* **症状：答非所问**\
-  原因：同一轮混入多个目标。\
-  修复：任务切片，一轮只验证一个结果。
+1. Microsoft Learn, [Understand tokens](https://learn.microsoft.com/en-us/dotnet/ai/conceptual/understanding-tokens)（2026-03-13 更新）：“Token limits”：输入与输出 token 的合计上限常用 context window 表示，以及 100 token 词级/字符级切分例子。
+2. Microsoft Learn, [LLM Fundamentals](https://learn.microsoft.com/en-us/agent-framework/journey/llm-fundamentals)（2026-08-25 更新）：“How inference works”（提示、历史、注入上下文与生成的回答都要放进固定的 context window）；“How LLMs learn to use tools”与“Why this matters”（工具调用请求与工具结果作为会话消息出现；工具描述属于提示的一部分并消耗 token）。
+3. DeepSeek API Docs, [Models & Pricing](https://api-docs.deepseek.com/quick_start/pricing/)（2026-12-18 查看）：“Model Details”：`CONTEXT LENGTH` 1M，`MAX OUTPUT` 384K，两行分列。
+4. Liu et al. (2023), [Lost in the Middle: How Language Models Use Long Contexts](https://arxiv.org/abs/2307.03172), TACL：摘要与引言（p. 1–2，U 形曲线）；第 2.3 节与 Figure 5（p. 5）；键值检索结果见 p. 6–7。
+5. Microsoft Learn, [From LLMs to Agents](https://learn.microsoft.com/en-us/agent-framework/journey/from-llms-to-agents)（2026-08-25 更新）：开头说明原始 LLM 调用是无状态的，每次调用不会自动记得上一次。
+6. DeepSeek API Docs, [Chat Completions API](https://api-docs.deepseek.com/api/create-chat-completion/)（2026-12-18 查看）：请求体 `max_tokens` 条：“The total length of input tokens and generated tokens is limited by the model's context length. The value must be between 1 and 384K (393216).”
 
-* **症状：格式正确但事实错误**\
-  原因：证据不足或证据冲突。\
-  修复：先做证据筛选与来源排序，再生成答案。
+**入选记录：** 权威来源：Microsoft Learn、DeepSeek 官方 API 文档、Liu et al. (2023) 原始论文；重要性：读懂提示长度、输出截断与长上下文退化的必需前置，直接解释“窗口没满却漏掉中间信息”和“输入越多输出空间越小”的失败与成本。
 
-* **症状：偶发退化、难复现**\
-  原因：上下文注入顺序不稳定。\
-  修复：固定模板顺序，关键字段结构化。
 
-## 5) 落地检查清单
+# ① 读入上下文
 
-* 是否定义了 token 预算和注入优先级；
-* 是否有历史摘要策略与过期清理策略；
-* 是否能在日志中复原“当次输入上下文”；
-* 是否对超长输入提供降级路径（摘要、分段、拒答）。
 
 
-# RAG 设计模式
+先看模型每次请求实际拿到了什么：文本先由 tokenizer 切成 token，再放进有限的上下文窗口。输入、历史、工具结果和输出共用这份预算。
 
+* [Token（词元）](/docs/ai-notes/01-input/token/)：模型读写文本的基本单位，也是上下文与计费的计量单位。
+* [上下文窗口](/docs/ai-notes/01-input/context-window/)：一次请求里模型能处理的 token 上限，以及为什么装得下不等于用得好。
 
 
-## 1) RAG 的本质
+# Token（词元）
 
-RAG 本质是把“生成问题”拆成“检索问题 + 生成问题”。\
-系统质量上限通常由检索质量决定，下限由生成约束决定。
 
-## 2) 基础链路（最小可用）
 
-1. Query 规范化：补全上下文、提取关键词、识别意图；
-2. Candidate Retrieval：多路召回（关键词 + 向量）；
-3. Re-ranking：按相关性、时效、可信度重排；
-4. Grounded Generation：仅基于证据生成；
-5. 引用回传：给出来源信息用于追溯。
+**一句话定义：** Token（词元）是模型处理文本时使用的基本单位：tokenizer 先把文本切成 token，再给每个 token 分配词表里的编号；模型处理的是一串编号，不是原始的文字和文件。\[1]\[2]\[3]
 
-## 3) 常见架构模式
+## 为什么重要
 
-* **Single-shot RAG**：适合问答直接命中场景，延迟低；
-* **Iterative RAG**：先回答再补检索，适合复杂问题；
-* **Router RAG**：按意图路由到不同知识库；
-* **Hybrid RAG**：结构化数据查询 + 文档检索联合。
+Token 是理解上下文与成本的第一层。上下文窗口按 token 计量，不按字数或单词数计量；模型按输入和输出 token 计费；提示越长，占的 token 越多，留给回答的空间越少。\[2]\[3]
 
-## 4) 关键设计权衡
+不同模型用的 tokenizer 不同，同一段中文或英文切出来的 token 数也可能不同。DeepSeek 文档给出的是粗略换算：1 个英文字符约 0.3 个 token，1 个汉字约 0.6 个 token；它同时说明不同模型的切分方式不同，实际用量以接口返回的 usage 为准。\[3] 所以看别人的估算公式，只能当量级参考。
 
-* 召回深度 vs 延迟：k 越大不一定越准，噪声会升高；
-* 引用充分 vs 可读性：引用太多影响回答可读体验；
-* 严格证据约束 vs 回答完整性：证据不足时应优先拒答或追问。
+## 最小例子
 
-## 5) 可靠性增强点
+微软文档用同一句 “I heard a dog bark loudly at a cat” 演示切分方式会改变数量：按词切是 9 个 token；按字符切是 34 个（含空格）；GPT 这类模型用的是 BPE 子词切分，数量又是另一套。\[1]
 
-* 检索前过滤：权限、时间、来源白名单；
-* 生成前校验：证据是否覆盖问题关键维度；
-* 生成后审查：检测幻觉、引用缺失、断章取义；
-* 不足时降级：明确“无足够证据”，不要硬答。
+这也解释了日常现象：中文等文本的 token 密度要用具体模型估，不能按字数照搬；输出的 token 是一个一个生成的，所以回答越长，生成的轮次越多。\[1]\[2]\[3]
 
-## 6) 反模式
+## 常见误解与边界
 
-* “检索只是装饰”：检索结果未真正参与生成；
-* “引用不可追溯”：只贴链接不贴证据片段；
-* “离线分数很好，线上投诉高”：评测集与真实流量脱节。
+* **“一个单词或一个汉字就是一个 token。”** 不是。Token 可以是完整单词、词的一部分、单个字符或标点，空格可能并入后一个 token（如 `" is"`），切分并不与单词边界对齐。\[1]\[2]
+* **“所有模型上的 token 数都一样。”** 不同模型有不同词表和 tokenizer。`tiktoken` 的内置编码对应 OpenAI 模型，不能把 OpenAI 的编码结果直接当作别家模型的 token 数。\[3]\[4]
+* **“token 是固定的意义单位。”** 它是模型词表里的切分单位，不是语义单位；不同模型的词表与编号不同，同一段文本的切分数也可能不同。\[1]\[2]\[3]\[4]
 
+实践里要估算成本或判断一段材料会不会挤爆窗口，先看具体模型文档，再用该模型提供的 tokenizer 或实际 usage 校准。相关：[上下文窗口](/docs/ai-notes/01-input/context-window/)、[让提示缓存更容易命中](/docs/ai-notes/practice/stable-prefix/)。
 
-# Introduction
+## 来源与定位
 
+1. Microsoft Learn, [Understand tokens](https://learn.microsoft.com/en-us/dotnet/ai/conceptual/understanding-tokens)（2026-03-13 更新）：“Understand tokens”“Common tokenization methods”“How LLMs use tokens”“Token limits”。
+2. Microsoft Learn, [LLM Fundamentals](https://learn.microsoft.com/en-us/agent-framework/journey/llm-fundamentals)（2026-08-25 更新）：“Tokens: the building blocks”“How inference works”。
+3. DeepSeek API Docs, [Token & Token Usage](https://api-docs.deepseek.com/quick_start/token_usage/)（2026-12-18 查看）：开头对 token、计费单位与中英文换算比例的说明。
+4. OpenAI, [tiktoken README](https://github.com/openai/tiktoken/blob/main/README.md)（2026-12-18 查看）：首段说明这是用于 OpenAI 模型的 BPE tokeniser。
 
+**入选记录：** 权威来源：Microsoft Learn、DeepSeek 官方 API 文档、OpenAI 官方仓库 `tiktoken`（三条相互独立，均为正式来源）。重要性：上下文窗口、提示缓存、用量估算的直接前置；不掌握它就无法解释“为什么字数相近、费用和截断却不同”以及 token 预算的分配。
 
-这一部分关注“如何复用”：把个人经验转成团队可共享、可审查、可迭代的资产。\
-目标不是“积累文档”，而是“沉淀可执行能力”。
 
-## 能力资产分层
+# 怎么用好 Agent
 
-* Prompt Pattern：针对任务类型的提示模式；
-* Skill Template：带输入/输出契约的执行模板；
-* Playbook：面向场景的完整操作流程；
-* Guardrail Policy：合规、权限、风险边界规则。
 
-## 建设原则
 
-1. 资产必须可被检索：标签、场景、版本信息完整；
-2. 资产必须可被验证：有示例输入、预期输出和失败信号；
-3. 资产必须可被演进：版本变更可追踪，过期资产可下线。
+这一栏放可以直接拿去用的做法。它们是把权威文档和工程经验落成可复制模板或检查表的产物，不是经我实测有效的“万能提示词”。用之前按自己的任务改。
 
-## 常见误区
+* [给 coding agent 交代任务的最小模板](/docs/ai-notes/practice/task-brief/)：把目标、已知情况、边界、完成标准和交付说清楚，让 Agent 的循环知道何时停、怎么算完成。
+* [让提示缓存更容易命中](/docs/ai-notes/practice/stable-prefix/)：把不变的内容放前面，变化的内容往后追加；同时看清缓存不改变模型回答。
 
-* 只收藏“好 Prompt”，不定义适用边界；
-* 只写模板，不沉淀失败案例与禁用场景；
-* 版本漂移后不回收旧模板，导致协作结果不一致。
+每篇都标了它依据的概念页和原始来源。遇到对不上的地方，以原始来源为准，再回来改这里。
 
 
-# Prompt 模式目录
+# 让提示缓存更容易命中
 
 
 
-## 1) 为什么要目录化
+如果每一轮都重复发同一段很长的系统指令、工具定义或参考材料，提示缓存可以把重复前缀的计算留下来，降低等待和费用。最值得先改的两个习惯来自微软的提示缓存文档：**稳定或重复的内容放最前面，动态内容放最后；对话历史只追加，不改写前缀。**\[1]
 
-Prompt 资产化的核心价值是“可复用”和“可治理”。\
-如果只靠个人记忆，同样任务会反复重写、质量波动很大。
+## 可以直接照着改的地方
 
-## 2) 推荐分类维度
+* **系统指令、固定说明、工具定义**放在最前面，并保持顺序稳定。MCP 的工具文档也提到，稳定的工具列表顺序有助于客户端缓存和模型提示缓存的命中。\[3]
+* **变量放到末尾**：当前时间、这次的问题、最新的工具结果，都放在稳定前缀之后。DeepSeek 的文档里，`A + B` 之后请求 `A + B + C` 能完整复用前缀；一上来就改成 `A + C` 则不会按原前缀命中。\[2]
+* **对话历史只往后加**：不要在每轮重新总结并替换前面的消息，也不要重排工具列表或改动系统提示中的一个字。Azure OpenAI 的文档说，前 1,024 个 token 中一个字符不同就会 miss。\[1]
+* **别为了命中缓存保留错误指令**：缓存只是优化，不是目标。该改的系统指令、该更新的工具定义仍然要改，接受这次前缀变化。\[1]
 
-* 任务类型：信息抽取、结构化生成、代码修改、审查对比；
-* 风险等级：低风险自动化 / 中风险复核 / 高风险人工审批；
-* 输出契约：文本、JSON、Patch、Checklist 等；
-* 失败特征：幻觉、遗漏、格式错误、越权动作。
+一个直观的改写是：如果以前每轮把“现在是 xx:xx”放在系统提示第一行，时间一变前缀就变；可以把它挪到最新的用户消息里，让系统提示保持不变。这只是写法示例，是否采用要看任务需要。
 
-## 3) 每个模式必须包含的字段
+## 什么时候它帮不上忙
 
-* 场景定义：适用于什么问题，不适用于什么问题；
-* 输入前提：必须提供哪些上下文；
-* 执行指令：步骤和约束要可执行；
-* 输出规范：格式、长度、字段、禁止项；
-* 失败信号：什么现象代表这次结果不可用；
-* 样例：最小输入样例与标准输出样例。
+缓存命中不改变模型的输出内容，只省输入处理的延迟和成本。\[1] 它也通常是尽力而为的：DeepSeek 的文档说缓存不保证 100% 命中，闲置后会被清理；微软的文档列出保留策略、最小长度门槛与部分模型的缓存写入费用。\[1]\[2] 如果你的前缀每轮都确实要变，或者用的模型不支持，别硬凑。
 
-## 4) 质量治理建议
+## 用在哪里
 
-1. 建立版本号与变更日志（为什么改、改了什么）；
-2. 对高频模式做 A/B 对比，保留胜出版本；
-3. 定期清理低命中、低收益模式，避免目录膨胀；
-4. 将“失败案例”纳入目录，形成负面样本库。
+机制见 [提示缓存](/docs/ai-notes/02-compute/prompt-caching/)，计量单位见 [Token（词元）](/docs/ai-notes/01-input/token/)。厂商规则和价格会变，用之前打开当前模型的文档核对；本页按 2026-12-18 所见的文档整理。
 
-## 5) 反模式
+## 来源与定位
 
-* 只收藏“通用万能 Prompt”；
-* 没有输出契约，导致结果不可自动消费；
-* 只写成功案例，不记录失败条件与禁用边界。
+1. Microsoft Learn, [Prompt caching with Azure OpenAI in Microsoft Foundry Models](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/prompt-caching)（2026-11-06 更新）：“Prompt caching”（对输出内容没有影响）；“Getting started”（1,024 token、一个字符不同即 miss）；“Best practices”（稳定内容放前、动态放后、历史只追加）；“Frequently asked questions”（保留与缓存写入费用）。
+2. DeepSeek API Docs, [Context Caching](https://api-docs.deepseek.com/guides/kv_cache/)（2026-12-18 查看）：“Cache Persistence and Hit Rules”“Example 1”“Example 2”“Additional Notes”。
+3. Model Context Protocol Specification 2026-07-28，[Server / Tools](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/22b2c1a040990fbc07743a758002a72a278d3c33/docs/specification/2026-07-28/server/tools.mdx) L71–L74：服务器返回稳定的工具顺序，便于客户端缓存并提高纳入模型上下文时的提示缓存命中率。
 
 
-# Skill 模板设计
+# 给 coding agent 交代任务的最小模板
 
 
 
-## 1) Skill Template 的定位
+给 coding agent 交代任务，不是把提示词写得更长，而是让它知道**要做什么、哪些事不能自作主张、怎样算做完**。下面是一份可以直接复制改写的最小模板。
 
-Skill Template 是“可执行接口”，不是“经验笔记”。\
-它要把能力边界、输入输出契约和失败处理讲清楚，保证不同执行者得到一致结果。
+## 可直接复制的模板
 
-## 2) 设计目标
+```text
+目标：<要解决的具体问题，以及为什么>
 
-* 快速上手：新成员可直接调用；
-* 边界清晰：适用/不适用场景明确；
-* 可审查：执行步骤可追溯；
-* 可演进：版本升级不破坏调用方。
+已知情况：
+- <相关文件/现象/报错摘要。长日志只贴关键段和路径>
+- <已经试过但没用的方法>
 
-## 3) 建议字段（推荐最小集）
+边界：
+- 可以改：<目录/文件>
+- 不要动：<目录/文件/行为>
+- 先问我再做：<装依赖、删数据、改远端、提交/推送等>
 
-* 场景定义：目标、前提、约束；
-* 输入要求：必填字段、可选字段、默认值；
-* 执行步骤：可按序执行的动作；
-* 输出规范：格式、字段、错误码；
-* 失败处理：重试策略、降级策略、人工介入条件；
-* 安全边界：权限限制、敏感操作白名单/黑名单；
-* 版本信息：兼容性说明与变更记录。
+完成标准（按这个检查）：
+- <可运行的命令与期望结果，例如某测试命令应全部通过>
+- <无法自动检查时，给可核对的观察，比如某命令的返回内容或页面状态>
+- 没解决就如实说卡在哪，不要把没跑过的验证写成已通过
 
-## 4) 演进策略
+交付：
+- 说明改了什么、跑了哪些验证、结果如何、还剩什么不确定
+```
 
-1. 语义化版本：`major.minor.patch`；
-2. 向后兼容优先：新增字段优先，不随意改语义；
-3. 灰度发布：先小流量验证，再全量替换；
-4. 弃用机制：标记 deprecated 并提供迁移路径。
+## 为什么是这几栏
 
-## 5) 反模式
+**目标与完成标准。** OpenAI 的指南把 Agent 定义为能使用 LLM 管理任务执行、判断工作是否完成、必要时纠错的系统；它的运行是一个循环，退出条件包括交出结果、出错或达到最大轮数。\[1] 你写清“怎样算完成”，模型才有可判断的终点；你给可运行的验证命令，循环才能拿到真实的反馈。\[1]\[2]
 
-* 模板只写“做什么”，不写“怎么判定完成”；
-* 输出无结构，无法接入自动化流程；
-* 没有错误策略，失败后只能人工兜底。
+**已知情况与边界。** 微软的 Agent 入门文档把 Instructions 描述为定义角色、约束与输出格式的那一层，把 Tools 描述为执行动作的能力。\[3] 把“可以改什么、哪些动作要问”写成边界，是因为模型的工具调用只是生成请求，真正产生副作用的是外部程序；官方安全建议包括产生副作用前校验、最小权限、对敏感操作要求用户确认。\[4] 这也是对 ReAct 那种“推理、行动、看结果、再调整”的循环最实用的护栏。\[2]
+
+**长材料只留关键段。** 上下文窗口是所有输入、工具结果和输出的共同预算；\[5] 而 Lost in the Middle 的实验发现，相关信息放在长上下文中间时更容易被漏用，不能假设放在中间和放在开头等价。\[6] 所以模板要求你贴报错摘要与路径，而不是把几万行日志整段倒进去；必须遵守的边界和验收也别只埋在长材料中间。
+
+**不要只贴模板。** 模板只是提醒你把信息说全。真正动手前，模型还是要去读仓库里实际存在的文件、跑命令确认环境；模板不能替代代码与运行结果。\[1]\[2]
+
+## 用在哪里
+
+这个概念背后的机制见 [上下文窗口](/docs/ai-notes/01-input/context-window/)、[工具调用](/docs/ai-notes/03-act/tool-calling/)、[Agent 循环](/docs/ai-notes/03-act/agent-loop/)。本页是做法，不是新的概念来源；模板由我整理，下面的来源支撑其中的原则。
+
+## 来源与定位
+
+1. OpenAI (2025), [A Practical Guide to Building Agents](https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf)：p. 4（Agent 用 LLM 管理任务、能判断完成与纠错）；p. 7（Instructions 是指引与护栏）；p. 13–15（单 Agent 以循环运行到退出条件）；p. 24–25（护栏是部署关键组件）。
+2. Yao et al. (2023), [ReAct: Synergizing Reasoning and Acting in Language Models](https://arxiv.org/abs/2210.03629)，ICLR 2023：摘要（p. 1）与第 2 节（p. 3）：推理与动作交替，外部反馈进入下一轮。
+3. Microsoft Learn, [From LLMs to Agents](https://learn.microsoft.com/en-us/agent-framework/journey/from-llms-to-agents)（2026-08-25 更新）：“What an agent adds”表中 Instructions 与 Tools 的说明。
+4. Microsoft Learn, [Tools Overview](https://learn.microsoft.com/en-us/agent-framework/agents/tools/)（2026-10-22 更新）：开头 Warning（校验、授权、审批、最小权限）；另见 [How to use function calling with Microsoft Foundry Models](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/function-calling)（2026-08-25 更新）：“Using function calling responsibly”（用户确认动作）。
+5. Microsoft Learn, [LLM Fundamentals](https://learn.microsoft.com/en-us/agent-framework/journey/llm-fundamentals)（2026-08-25 更新）：“How inference works”（上下文窗口包括提示、历史、注入上下文与输出）。
+6. Liu et al. (2023), [Lost in the Middle: How Language Models Use Long Contexts](https://arxiv.org/abs/2307.03172), TACL：摘要（p. 1）及第 2.3 节、Figure 5（p. 5）。
+
+
+# 先问要不要 Agent，再谈怎么搭
+
+
+
+**原文：** Anthropic 工程博客，[Building Effective Agents](https://www.anthropic.com/research/building-effective-agents)（2026-12-18 阅读）。页面开头提示：文中描述的工具生态自 2024 年 12 月以来已有变化，并指向他们当前的做法；所以这是一篇值得读其思路、不能照抄工具清单的文章。
+
+## 它讲了什么
+
+Anthropic 先承认“Agent”没有统一定义，然后给出一组区分：**工作流**是用预先写好的代码路径编排 LLM 和工具；**Agent** 是 LLM 动态决定自己的步骤与工具使用，掌握任务怎样完成。两者都算 agentic systems。\[原文：“What are agents?”]
+
+接下来它劝人先别急着上最复杂的结构：先找能用的最简单方案；很多应用用一次带检索和示例的 LLM 调用就够了。只有需要更多灵活性时，才逐步加模式。\[原文：“When (and when not) to use agents”“Building blocks, workflows, and agents”]
+
+文章介绍的基础模块是“带检索、工具或记忆的增强 LLM”，再往上组合出几种工作流：提示链、路由、并行化（分段或投票）、协调者-执行者、评估-优化循环。每一种都说明了何时值得用、代价是什么。
+
+到了真正的 Agent 部分，它把重点放在两件事：每一步要从环境拿到“ground truth”，例如工具调用结果或代码执行；并用停止条件（比如最大迭代次数）维持控制。作者还提醒：自主性越高，成本越高、错误越容易累积，需要沙箱和护栏。\[原文：“Agents”]
+
+最后的原则是简洁的设计、透明的规划步骤，以及对工具文档和测试的认真程度。附录里说，做 SWE-bench 的 Agent 时，他们花在优化工具上的时间比优化整体提示还多；例如把文件路径一律改成绝对路径之后，模型不再在这类工具调用上犯错。\[原文：“Summary”“Appendix 2: Prompt engineering your tools”]
+
+## 能带走什么
+
+**先判断任务需不需要动态决策。** 如果步骤固定，用工作流或一次调用更可控。用 coding agent 时也一样：适合交给它的，往往是需要读代码、改代码、看测试结果再决定下一步的任务，而不是确定性很高的单步操作。
+
+**可验证的反馈是好任务的核心。** 原文谈到 coding agents 的价值：代码结果能用自动测试验证，Agent 用测试结果迭代；但自动化测试通过不等于满足所有系统需求，人的审查仍不可缺。\[原文：“Appendix 1: Agents in practice”]
+
+## 存疑与边界
+
+这是 Anthropic 基于其客户与自家产品经验写的工程博客，不是对照实验，很多判断属于经验法则。文章自己说这些模式不是规定性的、只是常见做法；页面也提示工具生态已经变化。可以收下它的概念框架与“先简单”的提醒，但把具体框架、模型与产品建议当作要看日期的内容。\[原文：“Combining and customizing these patterns”及页首提示]
+
+
+# 帖子学习
+
+
+
+这一栏只放二手学习材料：读过的文章、帖子或视频。每条只留四样东西：原文信息、它讲了什么、能带走什么、存疑或边界在哪里。
+
+概念页的证据链以原始论文、官方规范和官方文档为准；厂商工程博客与社区帖子在这里记下能学到的经验，但不算进概念入选的两条权威来源。
+
+* [先问要不要 Agent，再谈怎么搭：读 Building Effective Agents](/docs/ai-notes/reading/building-effective-agents/)
+
+
+# 工具箱
+
+
+
+这一栏记两类东西：软件和开发 Skill。每条先说它解决什么问题、什么时候用、代价与边界，不写“神器”式推荐。
+
+## 软件
+
+* [tiktoken](/docs/ai-notes/toolbox/tiktoken/)：OpenAI 开源的 BPE 分词器，可离线查看文本被切成哪些 token，用来估算 OpenAI 模型的 token 用量。
+
+## 开发 Skill
+
+还没有确认可用的条目。先不立空壳文章；等真的用出感受，再按同样的结构补上。
+
+
+# tiktoken
+
+
+
+**是什么：** tiktoken 是 OpenAI 开源的快速 BPE 分词器，供 OpenAI 的模型使用。\[1]
+
+## 解决什么问题
+
+想估一段文本会消耗多少 token、看它到底被切成哪几块时，可以在本地用 tiktoken 编码一次。官方 README 的最小用法是：
+
+```python
+import tiktoken
+
+enc = tiktoken.get_encoding("o200k_base")
+assert enc.decode(enc.encode("hello world")) == "hello world"
+
+enc = tiktoken.encoding_for_model("gpt-4o")
+```
+
+README 同时把 `o200k_base` 与按模型名取 encoding 的写法放在示例里；具体模型对应哪个 encoding，以库和模型文档的当前版本为准。\[1]
+
+## 边界与代价
+
+* 它是给 **OpenAI 模型** 用的分词器，不能拿去算其他厂商模型的 token；各家 tokenizer 和词表不同。\[1]\[2]
+* 编码结果帮你估算与检查切分，不等于账单；工具定义会注入提示并占用 token，服务端实际用量以对应 API 的 usage 为准。\[2]\[3]
+* 安装与依赖：README 给出 `pip install tiktoken`；它是 Python 包。本页只核对 README，没有在本机做性能测试。\[1]
+
+相关概念：[Token（词元）](/docs/ai-notes/01-input/token/)。
+
+## 来源与定位
+
+1. OpenAI, [tiktoken README](https://github.com/openai/tiktoken/blob/main/README.md)（2026-12-18 查看）：开头对 BPE tokeniser 与 OpenAI 模型的说明；示例代码与安装命令。
+2. DeepSeek API Docs, [Token & Token Usage](https://api-docs.deepseek.com/quick_start/token_usage/)（2026-12-18 查看）：不同模型的切分方式不同，实际 token 数以模型返回的 usage 为准。
+3. Microsoft Learn, [LLM Fundamentals](https://learn.microsoft.com/en-us/agent-framework/journey/llm-fundamentals)（2026-08-25 更新）：“Why this matters”：工具描述属于提示的一部分，工具越多，留给对话历史与回答的 token 越少。
+
+
+# 给 Window 增加自定义属性声明
+
+
+
+## 简单声明
+
+在独立声明文件中扩展 `Window`，注意该文件内不要写 `import`，否则会变成模块、可能无法作为全局 augment 使用（见下一节做法）。
+
+创建 `xxx.d.ts`，用 `declare` 补全类型。**注意：此文件内不要使用 `import` / `export`，否则会被视为模块，全局 `Window` 扩展可能不生效。**
+
+```typescript
+<env.d.ts>
+
+/// <reference types="vite/client" />
+
+declare module '*.vue' {
+  import { DefineComponent } from 'vue'
+  const component: DefineComponent<{}, {}, any>
+  export default component
+}
+
+declare interface Window {
+  canvas: {
+    e: boolean[],
+    x: number,
+    y: string
+  }
+}
+```
+
+## 复杂声明：命名空间与可 import 的类型
+
+若需在 `Window` 上挂载**来自其他模块**的类型，单独一个无 `import` 的全局 `.d.ts` 往往不够；可先建命名空间文件，再在另一份 `env.d.ts` 里合并到 `Window`。
+
+流程概览：新建 `window.d.ts`（namespace + 可 `import`）→ 在仅 `declare` 的 `env.d.ts` 里引用该命名空间类型。
+
+```typescript
+<window.d.ts>
+
+import { CanvasPlus, Canvas } from '@/declare'
+
+declare namespace WindowCanvas {
+  interface CanvasInterface extends Canvas {
+    canvas: CanvasPlus
+  }
+}
+
+export = WindowCanvas
+export as namespace WindowCanvas
+```
+
+```typescript
+<env.d.ts>
+
+/// <reference types="vite/client" />
+
+declare module '*.vue' {
+  import { DefineComponent } from 'vue'
+  const component: DefineComponent<{}, {}, any>
+  export default component
+}
+
+declare interface Window {
+  windowCanvas: WindowCanvas.CanvasInterface
+}
+```
 
 
 # 序列化与反序列化
@@ -1067,72 +1150,4 @@ ipconfig /flushdns
 
 ```powershell
 ipconfig /renew
-```
-
-
-# 给 Window 增加自定义属性声明
-
-
-
-## 简单声明
-
-在独立声明文件中扩展 `Window`，注意该文件内不要写 `import`，否则会变成模块、可能无法作为全局 augment 使用（见下一节做法）。
-
-创建 `xxx.d.ts`，用 `declare` 补全类型。**注意：此文件内不要使用 `import` / `export`，否则会被视为模块，全局 `Window` 扩展可能不生效。**
-
-```typescript
-<env.d.ts>
-
-/// <reference types="vite/client" />
-
-declare module '*.vue' {
-  import { DefineComponent } from 'vue'
-  const component: DefineComponent<{}, {}, any>
-  export default component
-}
-
-declare interface Window {
-  canvas: {
-    e: boolean[],
-    x: number,
-    y: string
-  }
-}
-```
-
-## 复杂声明：命名空间与可 import 的类型
-
-若需在 `Window` 上挂载**来自其他模块**的类型，单独一个无 `import` 的全局 `.d.ts` 往往不够；可先建命名空间文件，再在另一份 `env.d.ts` 里合并到 `Window`。
-
-流程概览：新建 `window.d.ts`（namespace + 可 `import`）→ 在仅 `declare` 的 `env.d.ts` 里引用该命名空间类型。
-
-```typescript
-<window.d.ts>
-
-import { CanvasPlus, Canvas } from '@/declare'
-
-declare namespace WindowCanvas {
-  interface CanvasInterface extends Canvas {
-    canvas: CanvasPlus
-  }
-}
-
-export = WindowCanvas
-export as namespace WindowCanvas
-```
-
-```typescript
-<env.d.ts>
-
-/// <reference types="vite/client" />
-
-declare module '*.vue' {
-  import { DefineComponent } from 'vue'
-  const component: DefineComponent<{}, {}, any>
-  export default component
-}
-
-declare interface Window {
-  windowCanvas: WindowCanvas.CanvasInterface
-}
 ```
