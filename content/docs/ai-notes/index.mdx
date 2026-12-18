@@ -1,0 +1,27 @@
+---
+title: 开始
+description: 模型与 Agent 概念、使用实践、帖子学习、软件与 Skill 的个人笔记
+---
+
+这里记我学 AI、用 Agent 时真正想留下来的东西：概念、用法、读过的东西、好用的工具。不求全，只求下次遇到问题时找得到、用得上。
+
+## 按一次任务的链路读概念
+
+七个概念沿着一次请求的路径排开：
+
+1. **[① 读入上下文](/docs/ai-notes/01-input/)**：模型看到的是一串 token，不是原始的文字和文件。先看 [Token（词元）](/docs/ai-notes/01-input/token/) 和 [上下文窗口](/docs/ai-notes/01-input/context-window/)。
+2. **[② 模型处理](/docs/ai-notes/02-compute/)**：同一段上下文里，信息怎样相互加权（[自注意力](/docs/ai-notes/02-compute/self-attention/)），重复的前缀怎样少算一遍（[提示缓存](/docs/ai-notes/02-compute/prompt-caching/)）。
+3. **[③ 采取行动](/docs/ai-notes/03-act/)**：模型只提出调用，真正执行的是外部程序（[工具调用](/docs/ai-notes/03-act/tool-calling/)）；拿到结果后它再决定下一步（[Agent 循环](/docs/ai-notes/03-act/agent-loop/)）。
+4. **[④ 连接外部](/docs/ai-notes/04-connect/)**：工具一多，就用 [MCP](/docs/ai-notes/04-connect/mcp/) 这类开放协议把外部系统接进来。
+
+## 其他几栏
+
+- **[实践](/docs/ai-notes/practice/)**：可以直接照着做、照着改的做法。
+- **[帖子学习](/docs/ai-notes/reading/)**：读过的文章和帖子，只记真正留下来的东西。
+- **[工具箱](/docs/ai-notes/toolbox/)**：用过或准备用的软件、开发 Skill，先记已确认的条目。
+
+## 这里收什么
+
+一个概念要进这一栏，至少要有两条相互独立的权威来源，其中一条是一手来源；还要能说清它为什么重要：是谁的前置，或者能解释哪类具体失败、成本与取舍。每条来源都写到章节、页码或本仓库审计时可回查的定位。达不到门槛的放回候选台账，不硬写成文章。
+
+概念页按同一套顺序写：一句话定义、为什么重要、最小例子、常见误解与边界、来源与定位。每页都至少连到一个实践场景。

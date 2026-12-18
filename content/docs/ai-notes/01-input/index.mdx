@@ -1,0 +1,9 @@
+---
+title: ① 读入上下文
+description: 模型动手前拿到的 token 预算
+---
+
+先看模型每次请求实际拿到了什么：文本先由 tokenizer 切成 token，再放进有限的上下文窗口。输入、历史、工具结果和输出共用这份预算。
+
+- [Token（词元）](/docs/ai-notes/01-input/token/)：模型读写文本的基本单位，也是上下文与计费的计量单位。
+- [上下文窗口](/docs/ai-notes/01-input/context-window/)：一次请求里模型能处理的 token 上限，以及为什么装得下不等于用得好。

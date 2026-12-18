@@ -1,0 +1,43 @@
+---
+title: Agent 循环
+description: 模型根据环境反馈反复决定下一步，直到满足停止条件或交还给人
+---
+
+**一句话定义：** Agent 循环是一种运行方式：模型根据当前目标与上下文决定下一步（通常是调用工具），环境返回结果或错误，模型再根据新反馈调整，如此重复直到满足停止条件或交还给人。[1][2][3]
+
+## 为什么重要
+
+单次模型调用只能根据已有上下文回答一次，LLM 本身不能自行采取行动，需要外部代码执行工具调用。[4] Agent 让 LLM 管理任务的推进：它能利用工具取回新信息、采取动作，注意到工作已完成，或主动纠正先前的动作；失败了可以停下来把控制交还用户。[1]
+
+循环的关键是环境反馈。ReAct 论文让模型交替生成推理轨迹与动作，动作连接外部来源（如知识库、API），带回的新信息再参与下一步推理；作者报告，这种交替有助于跟踪和更新计划、处理异常，也减少了只靠内部推理时的幻觉传播。[2] 微软则把 Agent 描述为在原始 LLM 调用外包一层结构：指令、工具、会话、中间件与运行时循环；该页也把只有指令的版本称为最简单的 agent。[3]
+
+代价是循环会放大成本与错误。Anthropic 的工程博客提醒自主 Agent 带来更高费用与错误累积风险，需要沙箱与护栏；OpenAI 指南也把护栏视为 Agent 的关键组件。[1][5] 所以循环要有退出条件。OpenAI 指南列出的常见条件包括特定工具调用、交出某种结构化输出、出错或达到最大轮数；高风险动作应触发人工监督，必要时把控制交还用户。[1]
+
+## 最小例子
+
+以“修好一个失败的测试”为例（用来理解循环的示意，不是某个产品的实际实现）：
+
+1. 模型读失败信息（工具返回 traceback），分析可能原因。
+2. 模型调用改文件工具，再调用跑测试的工具。
+3. 如果还失败，新的日志进入上下文，模型据此改计划；如果通过，它停止调用工具并给出总结。
+4. 如果反复失败，达到最大轮数或触碰到需要你确认的动作，循环停下交还给人。
+
+这里的“看结果再决定下一步”不是把模型变聪明了，而是每一步都把环境的真实反馈放进了下一次输入。[1][2]
+
+## 常见误解与边界
+
+- **“所有会调用模型的程序都是 Agent。”** 定义并不完全统一。Anthropic 说业界对 Agent 有几种用法；OpenAI 指南也把简单聊天、单轮 LLM 调用与 Agent 区分开：LLM 不控制工作流执行的，不算 Agent。[1][5] 本页采用一个共同核心：由模型动态决定多步流程，并依据工具反馈推进；固定代码路径的工作流不算。
+- **“Agent 循环就是 ReAct，必须输出 Thought/Action/Observation。”** ReAct 是 2022 年首次公开、2023 年在 ICLR 发表的一项研究方法，用交替的推理轨迹和动作做提示。[2] 本页只把它当作一种提示式研究范式，不要求复刻 Thought/Action/Observation 的文本格式；模型提供方的工具调用格式本来就各不相同（JSON function calls、XML 风格标签、特殊 token 等）。[2][4]
+- **“循环越多、自主性越高越好。”** 更多轮次意味着更多 token、更长等待与错误累积的机会；OpenAI 指南列出退出条件并强调护栏，Anthropic 也建议从最简单的方案开始、只在确有收益时增加复杂度。[1][5]
+
+实践里，给 Agent 一个可观察的完成标准，并告诉它哪些动作要先问你，循环才容易收敛：见 [给 coding agent 交代任务的最小模板](/docs/ai-notes/practice/task-brief/)。前置概念：[工具调用](/docs/ai-notes/03-act/tool-calling/)。相关：[上下文窗口](/docs/ai-notes/01-input/context-window/)。
+
+## 来源与定位
+
+1. OpenAI (2025), [A Practical Guide to Building Agents](https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf)：p. 4（Agent 用 LLM 管理工作流、用工具取信息与行动、能判断完成、纠错或停下；非 Agent 的定义）；p. 13–15（单 Agent 以循环运行到退出条件，包括工具调用、结构化输出、错误、最大轮数）；p. 24–25（护栏是部署的关键组件）；p. 26、p. 31（需要时升级到人；高风险动作触发人工监督，必要时交还控制）。
+2. Yao et al. (2023), [ReAct: Synergizing Reasoning and Acting in Language Models](https://arxiv.org/abs/2210.03629), ICLR 2023，arXiv:2210.03629v3：摘要（p. 1）；引言（p. 2）；第 2 节（p. 3，交替的推理轨迹、动作与思考）。
+3. Microsoft Learn, [From LLMs to Agents](https://learn.microsoft.com/en-us/agent-framework/journey/from-llms-to-agents)（2026-08-25 更新）：开头（原始 LLM 调用无状态、无工具；Agent 在原始调用外包一层结构：指令、工具、会话、中间件与运行时循环）；“What an agent adds”（指令、工具、会话、中间件、LLM Provider）；“Your first agent: instructions only”（只有指令时也叫最简单的 agent）。
+4. Microsoft Learn, [LLM Fundamentals](https://learn.microsoft.com/en-us/agent-framework/journey/llm-fundamentals)（2026-08-25 更新）：“What LLMs struggle with”：LLM 不能自行行动，需要外部代码执行工具调用。
+5. Anthropic, [Building Effective Agents](https://www.anthropic.com/research/building-effective-agents)（工程博客，2024-12-19 发表，2026-10-09 修改；页面注明工具生态自 2024 年 12 月以来已变化；B 级辅助，不计入门槛）：“What are agents?”（工作流与 Agent 的区别）；“Agents”节（基于环境反馈在循环中使用工具、ground truth、成本与错误累积、护栏）；“Summary”（从简、透明）。
+
+**入选记录：** 权威来源：OpenAI 官方指南、Yao et al. (2023) 原始论文、Microsoft Learn；辅助来源：Anthropic 工程博客（仅作工程经验，不计入两条来源门槛）。重要性：解释“为什么 Agent 能根据报错修正”和“为什么它会反复试同一招直到超轮次”的必要概念；与工具调用一起是理解 coding agent 行为的前置。OpenAlex 在 2026-12-18 记录 ReAct 被引 15,896 次，仅作旁证。

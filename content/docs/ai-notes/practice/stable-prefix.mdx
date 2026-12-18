@@ -1,0 +1,29 @@
+---
+title: 让提示缓存更容易命中
+description: 稳定内容放前面，变化内容往后追加；先核对厂商规则再谈省钱
+---
+
+如果每一轮都重复发同一段很长的系统指令、工具定义或参考材料，提示缓存可以把重复前缀的计算留下来，降低等待和费用。最值得先改的两个习惯来自微软的提示缓存文档：**稳定或重复的内容放最前面，动态内容放最后；对话历史只追加，不改写前缀。**[1]
+
+## 可以直接照着改的地方
+
+- **系统指令、固定说明、工具定义**放在最前面，并保持顺序稳定。MCP 的工具文档也提到，稳定的工具列表顺序有助于客户端缓存和模型提示缓存的命中。[3]
+- **变量放到末尾**：当前时间、这次的问题、最新的工具结果，都放在稳定前缀之后。DeepSeek 的文档里，`A + B` 之后请求 `A + B + C` 能完整复用前缀；一上来就改成 `A + C` 则不会按原前缀命中。[2]
+- **对话历史只往后加**：不要在每轮重新总结并替换前面的消息，也不要重排工具列表或改动系统提示中的一个字。Azure OpenAI 的文档说，前 1,024 个 token 中一个字符不同就会 miss。[1]
+- **别为了命中缓存保留错误指令**：缓存只是优化，不是目标。该改的系统指令、该更新的工具定义仍然要改，接受这次前缀变化。[1]
+
+一个直观的改写是：如果以前每轮把“现在是 xx:xx”放在系统提示第一行，时间一变前缀就变；可以把它挪到最新的用户消息里，让系统提示保持不变。这只是写法示例，是否采用要看任务需要。
+
+## 什么时候它帮不上忙
+
+缓存命中不改变模型的输出内容，只省输入处理的延迟和成本。[1] 它也通常是尽力而为的：DeepSeek 的文档说缓存不保证 100% 命中，闲置后会被清理；微软的文档列出保留策略、最小长度门槛与部分模型的缓存写入费用。[1][2] 如果你的前缀每轮都确实要变，或者用的模型不支持，别硬凑。
+
+## 用在哪里
+
+机制见 [提示缓存](/docs/ai-notes/02-compute/prompt-caching/)，计量单位见 [Token（词元）](/docs/ai-notes/01-input/token/)。厂商规则和价格会变，用之前打开当前模型的文档核对；本页按 2026-12-18 所见的文档整理。
+
+## 来源与定位
+
+1. Microsoft Learn, [Prompt caching with Azure OpenAI in Microsoft Foundry Models](https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/prompt-caching)（2026-11-06 更新）：“Prompt caching”（对输出内容没有影响）；“Getting started”（1,024 token、一个字符不同即 miss）；“Best practices”（稳定内容放前、动态放后、历史只追加）；“Frequently asked questions”（保留与缓存写入费用）。
+2. DeepSeek API Docs, [Context Caching](https://api-docs.deepseek.com/guides/kv_cache/)（2026-12-18 查看）：“Cache Persistence and Hit Rules”“Example 1”“Example 2”“Additional Notes”。
+3. Model Context Protocol Specification 2026-07-28，[Server / Tools](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/22b2c1a040990fbc07743a758002a72a278d3c33/docs/specification/2026-07-28/server/tools.mdx) L71–L74：服务器返回稳定的工具顺序，便于客户端缓存并提高纳入模型上下文时的提示缓存命中率。
